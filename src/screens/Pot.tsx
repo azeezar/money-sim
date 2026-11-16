@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { spentIn, summarise } from '../lib/budget';
+import { GUIDE, insights, spentIn, summarise } from '../lib/budget';
 import { BUDGET_XP } from '../lib/config';
 import { gbp, money } from '../lib/format';
 import { monthReward } from '../lib/progress';
-import { addDeposit, addTxn, autoPlan, closeMonth, removeTxn, saveGoal, savePlan, setPlanned } from '../state/actions';
+import { addCat, addDeposit, addTxn, autoPlan, closeMonth, removeCat, removeTxn, saveGoal, savePlan, setPlanned } from '../state/actions';
 import { useStore } from '../state/store';
 import type { BudgetCat, MonthRecord } from '../state/types';
 import { toast } from '../ui/toast';
@@ -27,6 +27,9 @@ export function Pot({ onGames }: { onGames: () => void }) {
   const [cat, setCat] = useState(b.cats[0]?.id ?? '');
   const [amt, setAmt] = useState('');
   const [note, setNote] = useState('');
+  const [rec, setRec] = useState(false);
+  const [newCat, setNewCat] = useState('');
+  const [newKind, setNewKind] = useState<'need' | 'want'>('want');
   const [err, setErr] = useState('');
   const [confirm, setConfirm] = useState(false);
   const [result, setResult] = useState<MonthRecord | null>(null);
@@ -36,9 +39,11 @@ export function Pot({ onGames }: { onGames: () => void }) {
   function addSpend() {
     const a = num(amt);
     if (!(a > 0) || a > 1e7) return setErr('Enter an amount greater than £0.');
-    addTxn(cat, Math.round(a * 100) / 100, note.trim());
+    // The picked category may have been removed since; fall back to the first one.
+    addTxn(b.cats.some((c) => c.id === cat) ? cat : b.cats[0].id, Math.round(a * 100) / 100, note.trim(), rec);
     setAmt('');
     setNote('');
+    setRec(false);
     setErr('');
     setResult(null);
   }
@@ -65,7 +70,14 @@ export function Pot({ onGames }: { onGames: () => void }) {
     return (
       <div className="catrow" key={c.id}>
         <div className="catname">
-          <b>{c.name}</b>
+          <b>
+            {c.name}
+            {spent === 0 && b.cats.length > 1 && (
+              <button className="x" aria-label={`Remove the ${c.name} category`} onClick={() => removeCat(c.id)}>
+                ×
+              </button>
+            )}
+          </b>
           <span className={'small num ' + (over ? 'down' : 'muted')}>
             {money(spent)} of {money(c.planned)}
           </span>
@@ -210,7 +222,34 @@ export function Pot({ onGames }: { onGames: () => void }) {
             Auto-plan
           </button>
         </div>
+        <div className="row addcat">
+          <label className="field grow" htmlFor="c-name">
+            <span className="small">Add a category</span>
+            <input id="c-name" maxLength={20} placeholder="Gym, Pets, Phone…" value={newCat} onChange={(e) => setNewCat(e.target.value)} />
+          </label>
+          <label className="field" htmlFor="c-kind">
+            <span className="small">Type</span>
+            <select id="c-kind" value={newKind} onChange={(e) => setNewKind(e.target.value as 'need' | 'want')}>
+              <option value="need">Need</option>
+              <option value="want">Want</option>
+            </select>
+          </label>
+          <button
+            className="btn"
+            style={{ alignSelf: 'flex-end' }}
+            disabled={!newCat.trim() || b.cats.length >= 20}
+            onClick={() => {
+              addCat(newCat.trim(), newKind);
+              setNewCat('');
+            }}
+          >
+            Add
+          </button>
+        </div>
+        <p className="muted small">A category with nothing spent this month can be removed with its ×.</p>
       </div>
+
+      <Insights />
 
       <div className="card">
         <h3>Log a spend</h3>
@@ -234,6 +273,10 @@ export function Pot({ onGames }: { onGames: () => void }) {
           Note (optional)
           <input id="t-note" maxLength={40} placeholder="Lunch with Sam" value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addSpend()} />
         </label>
+        <label className="check">
+          <input type="checkbox" checked={rec} onChange={(e) => setRec(e.target.checked)} />
+          <span>Repeats every month, like rent or a subscription</span>
+        </label>
         {err && (
           <p className="down small" role="alert">
             {err}
@@ -250,6 +293,7 @@ export function Pot({ onGames }: { onGames: () => void }) {
               .map((t) => (
                 <div key={t.id}>
                   <span>
+                    {t.rec && <span title="Repeats every month">↻ </span>}
                     {catName(t.cat)}
                     {t.note ? ` · ${t.note}` : ''}
                   </span>
@@ -326,5 +370,70 @@ export function Pot({ onGames }: { onGames: () => void }) {
         )}
       </div>
     </>
+  );
+}
+
+const pc = (r: number) => `${Math.round(r * 100)}%`;
+
+/** What finance apps call insights: where the money went against the 50/30/20 guide, the safety cushion, and the savings trend. */
+function Insights() {
+  const s = useStore();
+  const b = s.budget;
+  const ins = insights(b, s.goal.saved);
+  const rows: [string, number, number, string][] = [
+    ['Needs', ins.needs, GUIDE.needs, 'pri'],
+    ['Wants', ins.wants, GUIDE.wants, 'coinbar'],
+    ['Left to save', ins.saving, GUIDE.saving, 'goodbar'],
+  ];
+  const past = b.history.slice(-6);
+  const peak = Math.max(1, ...past.map((h) => Math.max(h.saved, h.target)));
+  const avg = past.length ? past.reduce((a, h) => a + h.saved, 0) / past.length : 0;
+  return (
+    <div className="card">
+      <span className="tag">Insights</span>
+      <h3>Where month {b.history.length + 1} is going</h3>
+      {rows.map(([name, share, guide, cls]) => (
+        <div className="quest" key={name}>
+          <div className="row" style={{ justifyContent: 'space-between' }}>
+            <span>{name}</span>
+            <span className="num muted">
+              {pc(share)} of income · guide {pc(guide)}
+            </span>
+          </div>
+          <div className={'bar guide ' + cls} style={{ ['--g' as string]: pc(guide) }}>
+            <i style={{ width: `${Math.min(100, share * 100)}%` }} />
+          </div>
+        </div>
+      ))}
+      <p className="muted small">
+        The 50/30/20 guide: about half of income on needs, 30% on wants and 20% saved. It is a starting point, not a rule.
+        {ins.top && ` Your biggest category so far is ${ins.top.name} at ${money(ins.top.spent)}.`}
+        {ins.wants > GUIDE.wants && ' Wants are running over the guide, so that is the first place to look for savings.'}
+      </p>
+      {ins.cushion !== null && (
+        <div className={'fb ' + (ins.cushion >= 3 ? 'good' : 'bad')}>
+          <b>Safety cushion: {ins.cushion.toFixed(1)} months</b>
+          <p className="small">
+            Your pot of {gbp(s.goal.saved)} would cover your planned needs for {ins.cushion.toFixed(1)} months. {ins.cushion >= 3 ? 'That is inside the usual 3 to 6 month target.' : 'The usual target is 3 to 6 months.'}
+          </p>
+        </div>
+      )}
+      {past.length >= 2 && (
+        <>
+          <h3>Saved each month</h3>
+          <div className="trend" role="img" aria-label={`Saved in the last ${past.length} months: ${past.map((h) => money(h.saved)).join(', ')}`}>
+            {past.map((h) => (
+              <div key={h.n}>
+                <i className={h.hit ? 'hit' : ''} style={{ height: `${Math.max(4, (Math.max(0, h.saved) / peak) * 100)}%` }} />
+                <span className="small muted num">M{h.n}</span>
+              </div>
+            ))}
+          </div>
+          <p className="muted small num">
+            Average {money(Math.round(avg))} a month · goal hit in {past.filter((h) => h.hit).length} of the last {past.length}
+          </p>
+        </>
+      )}
+    </div>
   );
 }

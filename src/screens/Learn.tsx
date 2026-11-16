@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { Glossary } from "../components/Glossary";
+import { Habit } from "../components/Habit";
 import { ReadingList } from "../components/ReadingList";
 import { XpBar } from "../components/XpBar";
 import { LESSONS } from "../data/lessons";
@@ -38,6 +40,7 @@ export function Learn({ openLesson }: { openLesson: (id: string) => void }) {
   return (
     <>
       <XpBar xp={s.xp} />
+      <Habit s={s} openLesson={openLesson} />
       <div className="tabs-strip" role="tablist" aria-label="Learning tiers">
         {ALL_TIERS.map((t) => {
           const ok = isUnlocked(t.id, s.xp);
@@ -132,6 +135,7 @@ export function Learn({ openLesson }: { openLesson: (id: string) => void }) {
           )}
         </div>
       )}
+      <Glossary />
       <ReadingList />
     </>
   );

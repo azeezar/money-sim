@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Mascot, type Mood } from '../components/Mascot';
 import type { MascotId } from '../state/types';
-import { findLesson, teachFirst, type Step } from '../data/lessons';
+import { findLesson, teachFirst, type Lesson, type Step } from '../data/lessons';
 import { planCtx } from '../lib/plan';
 import { MECHS } from '../mechs';
 import { ARCADE } from '../games/arcade';
 import { toast } from '../ui/toast';
 import { HEART_REFILL_COST } from '../lib/config';
 import { shuffle } from '../lib/format';
-import { finishLesson, loseHeart, refillHearts } from '../state/actions';
+import { REVIEW_ID, reviewSteps } from '../lib/review';
+import { clearMiss, finishLesson, loseHeart, noteMiss, refillHearts } from '../state/actions';
 import { getState, useStore } from '../state/store';
 import { Icon } from '../ui/Icon';
 
@@ -41,9 +42,12 @@ function prep(st: Step): Ui {
 
 export function LessonScreen({ id, onClose, onGames, onPlay }: { id: string; onClose: () => void; onGames: () => void; onPlay: () => void }) {
   const s = useStore();
-  const found = findLesson(id)!;
-  const replay = useRef(!!s.done[id]).current;
+  const review = id === REVIEW_ID;
+  // Practice is a lesson built from the questions the user got wrong: no teaching step, replay XP.
+  const found = useMemo((): { lesson: Lesson } => (review ? { lesson: { id, title: 'Mistakes practice', steps: () => reviewSteps(getState()).steps } } : findLesson(id)!), [id, review]);
+  const replay = useRef(review || !!s.done[id]).current;
   const initial = useMemo(() => {
+    if (review) return found.lesson.steps(planCtx(getState()));
     const out = teachFirst(found.lesson.title, found.lesson.steps(planCtx(getState())));
     const m = found.lesson.mech;
     // The interactive mechanic sits between the teaching and the questions.
@@ -90,10 +94,13 @@ export function LessonScreen({ id, onClose, onGames, onPlay }: { id: string; onC
     if (st.k !== 'mc' && st.k !== 'tf') return;
     const right = st.k === 'tf' ? (st.a ? 0 : 1) : 0;
     const ok = ui.sel === right;
-    if (ok) setCleared((c) => c + 1);
-    else {
+    if (ok) {
+      setCleared((c) => c + 1);
+      if ('key' in st) clearMiss([st.key as string]);
+    } else {
       setMistakes((m) => m + 1);
       loseHeart();
+      noteMiss(id, st.q);
       // Re-ask a missed question once, at the end. A repeat that is missed again is not queued again.
       if (i < initial.length) setSteps((arr) => [...arr, { ...st }]);
     }

@@ -214,7 +214,7 @@ export function Onboarding({ retake, onDone }: { retake: boolean; onDone: () => 
           </button>
         </div>
         <p className="muted small" style={{ textAlign: 'center' }}>
-          All money in this prototype is virtual. This is education, not financial advice.
+          All money in Money Sim is virtual. This is education, not financial advice.
         </p>
       </div>
     </div>

@@ -30,6 +30,8 @@ export interface Txn {
   cat: string;
   amount: number;
   note: string;
+  /** Repeats every month: carried into the next month when this one closes. */
+  rec?: true;
 }
 
 export interface MonthRecord {
@@ -83,6 +85,12 @@ export interface State {
   heartsDay: string;
   streak: number;
   lastDay: string | null;
+  /** Streak freezes owned. One is used up automatically when a single day is missed. */
+  freezes: number;
+  /** Days with activity (YYYY-MM-DD), newest last, for the week view. Capped at 14. */
+  active: string[];
+  /** Questions answered wrong and not yet put right in practice, as "lessonId|question". */
+  missed: string[];
   done: Record<string, true>;
   badges: Record<string, true>;
   perfect: number;

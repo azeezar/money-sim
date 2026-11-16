@@ -266,6 +266,10 @@ export function Profile({ onRetake, go }: { onRetake: () => void; go: (v: 'pot' 
           Progress is saved on this device only. Copy a backup code to keep it safe or move it to a new phone. All money is virtual and nothing here is financial advice.
         </p>
         <Backup />
+        <h3>Privacy</h3>
+        <p className="muted small">
+          No account, no adverts, no tracking. Money Sim never connects to a bank, and nothing you enter leaves this device unless you copy a backup code yourself. Erasing your progress below deletes everything the app holds.
+        </p>
         <button
           className={'btn ' + (confirm ? 'bad' : 'ghost')}
           onClick={() => {

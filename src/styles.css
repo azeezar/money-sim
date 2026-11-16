@@ -707,3 +707,31 @@ body { overflow-x: clip; } /* clip, not hidden: hidden would break the sticky he
   86% { left: calc(50% - 48px); transform: scale(1.08, 0.9); }
   100% { left: calc(50% - 48px); transform: none; }
 }
+
+/* Habit card: week of active days, streak freezes, mistake practice */
+.week { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; }
+.week li { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 0.72rem; font-weight: 700; color: var(--muted); }
+.week i { width: 30px; height: 30px; border-radius: 50%; background: var(--soft); border: 2px solid var(--line); display: grid; place-items: center; font-style: normal; font-size: 0.9rem; color: #fff; }
+.week .on i { background: var(--coin); border-color: var(--coin); }
+.week .today i { outline: 2px solid var(--primary); outline-offset: 2px; }
+.week .today { color: var(--ink); }
+
+/* Glossary */
+.glossary summary { cursor: pointer; display: flex; flex-direction: column; gap: 2px; list-style: none; }
+.glossary summary::-webkit-details-marker { display: none; }
+.glossary summary b::after { content: ' ▾'; color: var(--muted); }
+.glossary[open] summary b::after { content: ' ▴'; }
+.glossary .learnsec { max-height: 360px; overflow-y: auto; }
+
+/* Budget: own categories, repeating spends, insights */
+.catname b { display: flex; align-items: center; gap: 2px; }
+.catname .x { font-size: 1.1rem; padding: 0 6px; }
+.addcat { align-items: flex-end; }
+.check { display: flex; gap: 10px; align-items: flex-start; font-size: 0.88rem; font-weight: 600; }
+.check input { width: 20px; height: 20px; flex: none; accent-color: var(--primary); }
+.bar.guide { position: relative; }
+.bar.guide::after { content: ''; position: absolute; left: var(--g); top: -3px; bottom: -3px; width: 2px; background: var(--ink); opacity: 0.55; }
+.trend { display: flex; align-items: flex-end; gap: 8px; height: 110px; }
+.trend > div { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
+.trend i { width: 100%; max-width: 44px; border-radius: 8px 8px 0 0; background: var(--line); }
+.trend i.hit { background: var(--good); }

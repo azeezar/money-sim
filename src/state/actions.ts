@@ -1,6 +1,9 @@
-import { makeCats, summarise } from '../lib/budget';
+import { makeCats, replan, summarise } from '../lib/budget';
+import { REVIEW_ID, missKey } from '../lib/review';
 import {
   CAPACITY,
+  FREEZE_COST,
+  MAX_FREEZES,
   GAME_STAR_PLAYS_PER_DAY,
   HEART_REFILL_COST,
   LESSON_XP,
@@ -83,12 +86,36 @@ export function finishLesson(id: string, mistakes: number, replay: boolean): { g
   const gain = (replay ? LESSON_XP.replay : LESSON_XP.first) + (perfect ? LESSON_XP.perfect : 0);
   update((s) => {
     addXP(s, gain);
-    s.done[id] = true;
+    if (id !== REVIEW_ID) s.done[id] = true;
     s.quests.lesson = 1;
     if (perfect) s.perfect++;
     touchDay(s);
   });
   return { gain, perfect };
+}
+
+/** A question was answered wrong: keep it for the practice session. Newest 30 only. */
+export function noteMiss(lessonId: string, q: string): void {
+  if (lessonId === REVIEW_ID) return;
+  const k = missKey(lessonId, q);
+  update((s) => {
+    if (!s.missed.includes(k)) s.missed = [...s.missed, k].slice(-30);
+  });
+}
+
+/** A missed question was answered right in practice (or no longer exists): drop it. */
+export const clearMiss = (keys: string[]): void => update((s) => void (s.missed = s.missed.filter((k) => !keys.includes(k))));
+
+export function buyFreeze(): boolean {
+  let ok = false;
+  update((s) => {
+    if (s.stars >= FREEZE_COST && s.freezes < MAX_FREEZES) {
+      s.stars -= FREEZE_COST;
+      s.freezes++;
+      ok = true;
+    }
+  });
+  return ok;
 }
 
 /* ---------------------------------------------------------- pot and budget */
@@ -121,16 +148,30 @@ export function setPlanned(catId: string, planned: number): void {
   });
 }
 
-/** Re-split the budget across the starter categories using the current income and savings target. */
+/** Re-split the budget to fit the current income and savings target, keeping the user's own categories. */
 export function autoPlan(): void {
   update((s) => {
-    s.budget.cats = makeCats(s.budget.income, s.monthly);
+    s.budget.cats = replan(s.budget.cats, s.budget.income, s.monthly);
   });
 }
 
-export function addTxn(cat: string, amount: number, note: string): void {
+export function addCat(name: string, kind: 'need' | 'want'): void {
   update((s) => {
-    s.budget.txns.push({ id: uid(), cat, amount, note });
+    s.budget.cats.push({ id: uid(), name, kind, planned: 0 });
+  });
+}
+
+/** Removes a category. Refused while it has spends this month or is the last one left. */
+export function removeCat(id: string): void {
+  update((s) => {
+    const b = s.budget;
+    if (b.cats.length > 1 && !b.txns.some((t) => t.cat === id)) b.cats = b.cats.filter((c) => c.id !== id);
+  });
+}
+
+export function addTxn(cat: string, amount: number, note: string, rec = false): void {
+  update((s) => {
+    s.budget.txns.push({ id: uid(), cat, amount, note, ...(rec && { rec: true as const }) });
     s.txnCount++;
     s.quests.budget = 1;
     touchDay(s);
@@ -160,7 +201,8 @@ export function closeMonth(): MonthRecord | null {
     else if (reward.hit) s.rewardedMonths.push(month);
     rec = { n: b.history.length + 1, income: b.income, spent, saved, target: s.monthly, hit: reward.hit, xp, closedOn: dayKey() };
     b.history.push(rec);
-    b.txns = [];
+    // Repeating bills start the next month already logged.
+    b.txns = b.txns.filter((t) => t.rec).map((t) => ({ ...t, id: uid() }));
     if (saved > 0) {
       s.goal.saved += saved;
       s.log.push({ t: `Month ${rec.n} · budget`, a: saved });

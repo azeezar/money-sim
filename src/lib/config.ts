@@ -50,6 +50,9 @@ export const LESSON_XP = { first: 15, perfect: 5, replay: 5 };
 export const QUEST_REWARD = { xp: 5, stars: 2 };
 export const HEART_REFILL_COST = 10;
 export const MAX_HEARTS = 5;
+/** A streak freeze saves the streak across one missed day. */
+export const FREEZE_COST = 15;
+export const MAX_FREEZES = 2;
 
 /** Minigame star payouts: 1 + level, +2 for a good run. Only this many plays per game per day pay out. */
 export const GAME_STAR_PLAYS_PER_DAY = 3;

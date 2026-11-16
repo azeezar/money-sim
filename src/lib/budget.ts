@@ -45,3 +45,46 @@ export function summarise(b: Budget, target: number): BudgetSummary {
   const left = available - spent;
   return { spent, available, plannedTotal, left, saved: b.income - spent, planGap: available - plannedTotal, onTrack: left >= 0 };
 }
+
+/**
+ * Re-split a plan to fit income minus the savings target. The untouched starter set goes back to its
+ * recommended weights; a customised set keeps its own proportions (or splits evenly when nothing is planned yet).
+ */
+export function replan(cats: BudgetCat[], income: number, monthly: number): BudgetCat[] {
+  const starter = cats.length === STARTER.length && cats.every((c, i) => c.id === STARTER[i][0]);
+  if (starter || !cats.length) return makeCats(income, monthly);
+  const avail = Math.max(0, income - monthly);
+  const total = sum(cats.map((c) => c.planned));
+  return cats.map((c) => ({ ...c, planned: Math.round(total > 0 ? (c.planned / total) * avail : avail / cats.length) }));
+}
+
+export interface Insights {
+  /** Share of income (0 to 1) spent on needs and wants so far, and left over as savings. */
+  needs: number;
+  wants: number;
+  saving: number;
+  /** The category with the most spent this month, if any. */
+  top: { name: string; spent: number } | null;
+  /** Months of planned essentials the pot would cover. Null when no essentials are planned. */
+  cushion: number | null;
+}
+
+/** The 50/30/20 guide: half of income on needs, 30% on wants, 20% saved. */
+export const GUIDE = { needs: 0.5, wants: 0.3, saving: 0.2 };
+
+export function insights(b: Budget, pot: number): Insights {
+  const by = (kind: 'need' | 'want') => sum(b.cats.filter((c) => c.kind === kind).map((c) => spentIn(b.txns, c.id)));
+  const inc = b.income > 0 ? b.income : 0;
+  const share = (n: number) => (inc ? n / inc : 0);
+  const needs = by('need');
+  const wants = by('want');
+  const top = b.cats.map((c) => ({ name: c.name, spent: spentIn(b.txns, c.id) })).sort((x, y) => y.spent - x.spent)[0];
+  const essentials = sum(b.cats.filter((c) => c.kind === 'need').map((c) => c.planned));
+  return {
+    needs: share(needs),
+    wants: share(wants),
+    saving: Math.max(0, share(inc - needs - wants)),
+    top: top && top.spent > 0 ? top : null,
+    cushion: essentials > 0 ? pot / essentials : null,
+  };
+}
