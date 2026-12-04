@@ -1,0 +1,7 @@
+{
+  "main": "launcher.cjs",
+  "output": "out/sea-prep.blob",
+  "disableExperimentalSEAWarning": true,
+  "useCodeCache": false,
+  "assets": { "index.html": "../dist-single/index.html" }
+}
