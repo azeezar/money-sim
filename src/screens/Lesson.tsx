@@ -9,7 +9,7 @@ import { toast } from '../ui/toast';
 import { HEART_REFILL_COST } from '../lib/config';
 import { shuffle } from '../lib/format';
 import { REVIEW_ID, reviewSteps } from '../lib/review';
-import { clearMiss, finishLesson, loseHeart, noteMiss, refillHearts } from '../state/actions';
+import { finishLesson, logAnswer, loseHeart, noteMiss, refillHearts, reviewed } from '../state/actions';
 import { getState, useStore } from '../state/store';
 import { Icon } from '../ui/Icon';
 
@@ -94,9 +94,12 @@ export function LessonScreen({ id, onClose, onGames, onPlay }: { id: string; onC
     if (st.k !== 'mc' && st.k !== 'tf') return;
     const right = st.k === 'tf' ? (st.a ? 0 : 1) : 0;
     const ok = ui.sel === right;
+    // In practice, the question's own lesson is logged, taken from its key.
+    logAnswer(review && 'key' in st ? String(st.key).split('|')[0] : id, st.q, i, ok, review ? 'review' : i >= initial.length ? 'retry' : 'lesson');
+    // In a review only the first answer counts towards the 1, 3, 7-day schedule, not the retry at the end.
+    if (review && 'key' in st && i < initial.length) reviewed(String(st.key), ok);
     if (ok) {
       setCleared((c) => c + 1);
-      if ('key' in st) clearMiss([st.key as string]);
     } else {
       setMistakes((m) => m + 1);
       loseHeart();

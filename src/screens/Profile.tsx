@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { Mascot, MASCOTS, buddyName } from '../components/Mascot';
 import { Backup } from '../components/Backup';
+import { Research } from '../components/Research';
+import { Leaderboard } from '../components/Leaderboard';
+import { Compare } from './KnowledgeCheck';
+import { POST_AFTER_LESSONS, lessonsDone } from '../lib/knowledge';
 import { setUiStyle, toggleBadgesHidden } from '../state/actions';
 import { Quests } from '../components/Quests';
 import { XpBar } from '../components/XpBar';
@@ -32,7 +36,8 @@ export function Profile({ onRetake, go }: { onRetake: () => void; go: (v: 'pot' 
   const p = PROFILES[s.profile];
   const lessonCount = Object.values(LESSONS).reduce((n, l) => n + l.length, 0);
   const done = Object.keys(s.done).length;
-  const pv = valueOf(s.portfolio, now);
+  const pv = valueOf(s.portfolio, clockOf(s.portfolio, now));
+  const pIn = s.portfolioStart + s.invest.paidIn;
   // Both trading accounts (24h and UK hours), each on its own clock.
   const tv = { value: valueOf(s.trading, clockOf(s.trading, now)).value + valueOf(s.tradingUk, clockOf(s.tradingUk, now)).value };
   const tStart = (s.trading.start ?? TRADING_START_CASH) + (s.tradingUk.start ?? TRADING_START_CASH);
@@ -80,7 +85,7 @@ export function Profile({ onRetake, go }: { onRetake: () => void; go: (v: 'pot' 
           <button className="tile c2" onClick={() => go('portfolio')}>
             <span className="small">Portfolio · not counted</span>
             <b className="num">{gbp(pv.value)}</b>
-            <span className={'small num ' + (pv.value >= s.portfolioStart ? 'up' : 'down')}>{pctS((pv.value - s.portfolioStart) / s.portfolioStart)}</span>
+            <span className={'small num ' + (pv.value >= pIn ? 'up' : 'down')}>{pctS((pv.value - pIn) / pIn)}</span>
           </button>
           <button className="tile c3" onClick={() => isAdult(s) && go('trade')}>
             <span className="small">Trading · not counted</span>
@@ -169,6 +174,21 @@ export function Profile({ onRetake, go }: { onRetake: () => void; go: (v: 'pot' 
           📚 {Object.keys(s.reading).length} of {BOOKS.length} recommended books read
         </p>
       </div>
+
+      {s.checks.pre && (
+        <div className="card">
+          <h3>Knowledge check</h3>
+          {s.checks.post ? (
+            <Compare pre={s.checks.pre} post={s.checks.post} />
+          ) : (
+            <p className="muted small num">
+              First check done. The second one opens after {Math.max(0, s.checks.pre.lessons + POST_AFTER_LESSONS - lessonsDone(s))} more {s.checks.pre.lessons + POST_AFTER_LESSONS - lessonsDone(s) === 1 ? 'lesson' : 'lessons'}, and then you can compare the two.
+            </p>
+          )}
+        </div>
+      )}
+
+      <Leaderboard />
 
       <div className="m-only">
         <Quests s={s} />
@@ -259,6 +279,8 @@ export function Profile({ onRetake, go }: { onRetake: () => void; go: (v: 'pot' 
           Retake the starting quiz
         </button>
       </div>
+
+      <Research />
 
       <div className="card">
         <h3>Your data</h3>

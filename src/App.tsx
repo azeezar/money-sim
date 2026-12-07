@@ -11,6 +11,8 @@ import { ADMIN } from './lib/mode';
 import { canPortfolio, canTrade, classicLook, comingNext, isAdult, unlocks } from './lib/access';
 import { Admin } from './screens/Admin';
 import { Games } from './screens/Games';
+import { KnowledgeCheck } from './screens/KnowledgeCheck';
+import { checkDue } from './lib/knowledge';
 import { Learn } from './screens/Learn';
 import { LessonScreen } from './screens/Lesson';
 import { AgeGate, Onboarding } from './screens/Onboarding';
@@ -20,7 +22,7 @@ import { Pot } from './screens/Pot';
 import { Profile } from './screens/Profile';
 import { Trade } from './screens/Trade';
 import { Welcome } from './screens/Welcome';
-import { markSeen, tickOrders } from './state/actions';
+import { markSeen, tickOrders, tickPlan } from './state/actions';
 import { getState, useStore } from './state/store';
 import { Icon, type IconName } from './ui/Icon';
 import { ThemeToggle } from './ui/theme';
@@ -54,6 +56,7 @@ export default function App() {
   const [view, setView] = useState<View>(readHash);
   const [lesson, setLesson] = useState<string | null>(null);
   const [retake, setRetake] = useState(false);
+  const [heldCheck, setHeldCheck] = useState<'pre' | 'post' | null>(null);
   // The welcome screen shows once per app open (browser tab session).
   const [entered, setEntered] = useState(() => {
     try {
@@ -79,8 +82,9 @@ export default function App() {
 
   // Pending limit / stop orders fill in the background while the app is open.
   useEffect(() => {
-    tickOrders();
-    const id = setInterval(tickOrders, 2000);
+    const tick = () => (tickOrders(), tickPlan());
+    tick();
+    const id = setInterval(tick, 2000);
     return () => clearInterval(id);
   }, []);
 
@@ -151,6 +155,27 @@ export default function App() {
             setLesson(null);
             go('games');
             setStartGame(lesson);
+          }}
+        />
+        <Toasts />
+      </>
+    );
+  }
+
+  // The knowledge check: at sign-up (or once for existing users), then again after 5 more lessons.
+  // It waits until no lesson is open, so the lesson-complete screen is never cut short.
+  // Held from Start to the last screen, because saving the answers makes it no longer "due".
+  const checking = heldCheck ?? checkDue(s);
+  if (checking) {
+    return (
+      <>
+        <KnowledgeCheck
+          key={checking}
+          which={checking}
+          onStart={() => setHeldCheck(checking)}
+          onDone={() => {
+            setHeldCheck(null);
+            go('learn');
           }}
         />
         <Toasts />

@@ -1,5 +1,8 @@
 import { makeCats, replan, summarise } from '../lib/budget';
-import { REVIEW_ID, missKey } from '../lib/review';
+import { REVIEW_ID, missKey, missed, passed } from '../lib/review';
+import { freshInvest, runPlan, type Plan } from '../lib/autoinvest';
+import { isAdult } from '../lib/access';
+import { logEvent, logging, newParticipantId } from '../lib/research';
 import {
   CAPACITY,
   FREEZE_COST,
@@ -24,7 +27,7 @@ import { profileFor } from '../data/profiles';
 import { toast } from '../ui/toast';
 import { addXP, touchDay } from './helpers';
 import { freshAccount, freshGame, getState, update } from './store';
-import type { Fill, GameId, MascotId, MonthRecord, Quiz, Slot, State } from './types';
+import type { CheckResult, Fill, GameId, MascotId, MonthRecord, Quiz, Slot, State } from './types';
 import { isOpen, item } from '../components/wardrobe';
 
 /* ------------------------------------------------------------ onboarding */
@@ -94,17 +97,28 @@ export function finishLesson(id: string, mistakes: number, replay: boolean): { g
   return { gain, perfect };
 }
 
-/** A question was answered wrong: keep it for the practice session. Newest 30 only. */
+/** A question was answered wrong in a lesson: book it back for tomorrow (again from the start if already booked). Newest 50 only. */
 export function noteMiss(lessonId: string, q: string): void {
   if (lessonId === REVIEW_ID) return;
   const k = missKey(lessonId, q);
   update((s) => {
-    if (!s.missed.includes(k)) s.missed = [...s.missed, k].slice(-30);
+    s.missed = [...s.missed.filter((m) => m.k !== k), missed(k)].slice(-50);
   });
 }
 
-/** A missed question was answered right in practice (or no longer exists): drop it. */
-export const clearMiss = (keys: string[]): void => update((s) => void (s.missed = s.missed.filter((k) => !keys.includes(k))));
+/** First answer to a question in a review: right books the next gap (3, then 7 days) or retires it; wrong starts it again. */
+export function reviewed(k: string, ok: boolean): void {
+  update((s) => {
+    const i = s.missed.findIndex((m) => m.k === k);
+    if (i < 0) return;
+    const next = ok ? passed(s.missed[i]) : missed(k);
+    if (next) s.missed[i] = next;
+    else s.missed.splice(i, 1);
+  });
+}
+
+/** Questions that no longer exist (My plan numbers changed): drop them. */
+export const clearMiss = (keys: string[]): void => update((s) => void (s.missed = s.missed.filter((m) => !keys.includes(m.k))));
 
 export function buyFreeze(): boolean {
   let ok = false;
@@ -264,7 +278,8 @@ export function finishGame(game: GameId, good: boolean, meta?: { steady?: boolea
 export function portfolioTrade(sym: string, side: 'buy' | 'sell', amount: number): Result {
   let res: Result = { ok: false, msg: 'Nothing happened.' };
   update((s) => {
-    const now = Date.now();
+    // The portfolio has its own clock, which fast-forward moves ahead.
+    const now = clockOf(s.portfolio);
     const px = priceAt(sym, now);
     const held = s.portfolio.positions[sym]?.qty ?? 0;
     // Selling "everything" by value should not leave dust behind.
@@ -379,6 +394,7 @@ export function toggleWatch(sym: string): void {
 export function resetAccount(which: 'portfolio' | TradeKey): void {
   update((s) => {
     s[which] = which === 'portfolio' ? freshAccount(s.portfolioStart) : freshAccount(s[which].start ?? TRADING_START_CASH, s[which].mode);
+    if (which === 'portfolio') s.invest = freshInvest();
   });
 }
 
@@ -418,8 +434,85 @@ export function startPortfolio(amount: number): void {
   update((s) => {
     s.portfolioStart = cash;
     s.portfolio = freshAccount(cash);
+    s.invest = freshInvest();
   });
 }
 
 export const setDob = (dob: string): void => update((s) => void (s.dob = dob));
+export const saveCheck = (which: 'pre' | 'post', r: CheckResult): void => update((s) => void (s.checks[which] ??= r));
 export const markSeen = (ids: string[]): void => update((s) => ids.forEach((id) => (s.seen[id] = true)));
+
+/* ----------------------------------------------------------- research mode */
+
+export function joinResearch(): void {
+  update((s) => {
+    if (!isAdult(s)) return;
+    s.research = { on: true, id: newParticipantId(), since: new Date().toISOString(), log: [] };
+    // Consent covers knowledge checks already taken, so they are added with the time they were taken.
+    for (const k of ['pre', 'post'] as const) {
+      const r = s.checks[k];
+      if (r) s.research.log.push({ t: r.at, type: 'knowledge_check', data: { sitting: k, form: r.form, score: r.score, confidence: r.confidence, answers: r.answers, lessons_done: r.lessons } });
+    }
+  });
+}
+
+/** Withdraw: stop logging and delete the participant ID and every logged event. */
+export const leaveResearch = (): void => update((s) => void (s.research = { on: false, id: null, since: null, log: [] }));
+
+/** A multiple-choice or true/false answer in a lesson. My plan questions hold the user's own numbers, so only their position is logged. */
+export function logAnswer(lessonId: string, question: string, step: number, correct: boolean, mode: 'lesson' | 'retry' | 'review'): void {
+  update((s) => {
+    if (!logging(s)) return;
+    const own = lessonId.startsWith('plan-');
+    logEvent(s, 'lesson_answer', { lesson: lessonId, step, ...(!own && { question }), correct, mode });
+  });
+}
+
+/* ------------------------------------------------------ monthly auto-invest */
+
+/** Save (or replace) the monthly plan. The first payment goes in straight away, then on the same day each month. */
+export function setPlan(amount: number, split: Plan['split']): void {
+  update((s) => {
+    const now = clockOf(s.portfolio);
+    s.invest.plan = { amount, split, dom: Math.min(28, new Date(now).getDate()), next: now };
+    runPlan(s, now);
+  });
+}
+
+export const stopPlan = (): void => update((s) => void (s.invest.plan = null));
+
+/** Pay in any monthly runs that came due while the app was closed. */
+export function tickPlan(): void {
+  const s = getState();
+  if (s.invest.plan && s.invest.plan.next <= clockOf(s.portfolio)) update((d) => void runPlan(d, clockOf(d.portfolio)));
+}
+
+/** Move the portfolio's clock ahead; the monthly plan runs on the way. Returns the value before and after, and the runs made. */
+export function forwardPortfolio(ms: number): { before: number; after: number; runs: number; to: number } {
+  let out = { before: 0, after: 0, runs: 0, to: 0 };
+  update((s) => {
+    const a = s.portfolio;
+    const from = clockOf(a);
+    runPlan(s, from);
+    if (!a.offset) {
+      a.saved = structuredClone({ ...a, saved: undefined });
+      s.invest.saved = structuredClone({ ...s.invest, saved: undefined });
+    }
+    const before = valueOf(a, from).value;
+    a.offset = (a.offset ?? 0) + ms;
+    const runs = runPlan(s, from + ms);
+    out = { before, after: valueOf(a, from + ms).value, runs, to: from + ms };
+  });
+  return out;
+}
+
+/** Back to the present: the portfolio and the plan exactly as they were before the first fast-forward. */
+export function portfolioToToday(): void {
+  update((s) => {
+    const a = s.portfolio;
+    if (a.saved) s.portfolio = { ...a.saved, offset: 0 };
+    else a.offset = 0;
+    delete s.portfolio.saved;
+    if (s.invest.saved) s.invest = s.invest.saved;
+  });
+}

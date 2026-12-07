@@ -1,12 +1,13 @@
 import { useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MoneySlider } from '../components/MoneySlider';
+import { AutoInvest, PortfolioForward } from '../components/AutoInvest';
 import { Spark } from '../components/Spark';
 import { PORTFOLIO_TIER, canPortfolio } from '../lib/access';
 import { LADDER, PORTFOLIO_MAX_START } from '../lib/config';
 import { gbp, money } from '../lib/format';
 import { BY_SYM, DAY, INVESTABLE, priceAt, quote, series } from '../lib/market';
-import { fmtQty, valueOf } from '../lib/trading';
+import { clockOf, fmtQty, valueOf } from '../lib/trading';
 import { portfolioTrade, startPortfolio } from '../state/actions';
 import { useStore } from '../state/store';
 import { Icon } from '../ui/Icon';
@@ -38,7 +39,8 @@ function Logo({ sym, size = 40 }: { sym: string; size?: number }) {
 
 export function Portfolio() {
   const s = useStore();
-  const now = useNow(5000);
+  // The portfolio's own clock: real time plus however far fast-forward has moved it.
+  const now = clockOf(s.portfolio, useNow(5000));
   const [tab, setTab] = useState<'portfolio' | 'explore'>('portfolio');
   const [detail, setDetail] = useState<string | null>(null);
   const [sheet, setSheet] = useState<'buy' | 'sell' | null>(null);
@@ -61,7 +63,8 @@ export function Portfolio() {
 
   const a = s.portfolio;
   const v = valueOf(a, now);
-  const start = s.portfolioStart;
+  // Returns count the monthly plan's payments as money paid in, not as growth.
+  const start = s.portfolioStart + s.invest.paidIn;
   const ret = p2(v.value - start);
   const holdings = Object.entries(a.positions)
     .map(([sym, p]) => {
@@ -78,7 +81,7 @@ export function Portfolio() {
         <span className="muted small">Investing · virtual account</span>
         <div className="t2-total num">{money(p2(v.value))}</div>
         <span className={'num ' + (ret >= 0 ? 'up' : 'down')}>
-          {signed(ret)} ({pctS(ret / start)}) since you started with {money(start)}
+          {signed(ret)} ({pctS(ret / start)}) {s.invest.paidIn ? `on ${money(start)} paid in` : `since you started with ${money(start)}`}
         </span>
         <div className="t2-stats num">
           <div>
@@ -142,6 +145,9 @@ export function Portfolio() {
             </>
           )}
 
+          <AutoInvest now={now} />
+          <PortfolioForward now={now} />
+
           {a.history.length > 0 && (
             <div className="card">
               <h3>Activity</h3>
@@ -150,6 +156,7 @@ export function Portfolio() {
                   <div key={f.id}>
                     <span>
                       <b className={f.side === 'buy' ? 'up' : 'down'}>{f.side === 'buy' ? 'Bought' : 'Sold'}</b> {f.sym}
+                      {f.note === 'Auto-invest' && <span className="muted small"> · auto</span>}
                       <span className="muted small"> · {new Date(f.t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
                     </span>
                     <span className="num">{money(p2(f.qty * f.price))}</span>

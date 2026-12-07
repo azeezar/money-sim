@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { FREEZE_COST, MAX_FREEZES } from '../lib/config';
 import { dayKey } from '../lib/format';
-import { REVIEW_ID, reviewSteps } from '../lib/review';
+import { REVIEW_ID, isDue, reviewSteps } from '../lib/review';
 import { buyFreeze, clearMiss } from '../state/actions';
 import type { State } from '../state/types';
 import { toast } from '../ui/toast';
@@ -19,6 +19,10 @@ export function Habit({ s, openLesson }: { s: State; openLesson: (id: string) =>
     return { key: dayKey(6 - i), label: d.toLocaleDateString('en-GB', { weekday: 'short' }), on: s.active.includes(dayKey(6 - i)) };
   });
   const today = s.lastDay === dayKey();
+  const live = s.missed.filter((m) => !stale.includes(m.k));
+  const due = live.filter((m) => isDue(m)).length;
+  const next = live.filter((m) => !isDue(m)).map((m) => m.due).sort()[0];
+  const when = (d: string) => (d === dayKey(-1) ? 'tomorrow' : new Date(d + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }));
   return (
     <div className="card habit">
       <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -47,8 +51,14 @@ export function Habit({ s, openLesson }: { s: State; openLesson: (id: string) =>
       </div>
       {steps.length > 0 && (
         <button className="btn coin wide" onClick={() => openLesson(REVIEW_ID)}>
-          Practise your mistakes · {s.missed.length - stale.length} {s.missed.length - stale.length === 1 ? 'question' : 'questions'}
+          Review your mistakes · {due} due
         </button>
+      )}
+      {live.length > 0 && (
+        <p className="muted small num">
+          {live.length} {live.length === 1 ? 'question' : 'questions'} you got wrong {live.length === 1 ? 'comes' : 'come'} back after 1, 3 and 7 days until you get {live.length === 1 ? 'it' : 'them'} right each time.
+          {next && ` Next: ${live.filter((m) => m.due === next).length} on ${when(next)}.`}
+        </p>
       )}
     </div>
   );

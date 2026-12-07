@@ -735,3 +735,25 @@ body { overflow-x: clip; } /* clip, not hidden: hidden would break the sticky he
 .trend > div { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
 .trend i { width: 100%; max-width: 44px; border-radius: 8px 8px 0 0; background: var(--line); }
 .trend i.hit { background: var(--good); }
+
+/* Monthly auto-invest chart: paid in against value */
+.paidchart { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.paidchart svg { width: 100%; height: auto; overflow: visible; }
+.paidchart text { font-size: 22px; fill: var(--muted); font-weight: 600; }
+.paidchart .grid { stroke: var(--line); stroke-width: 1; }
+.paidchart path { fill: none; stroke-width: 3; vector-effect: non-scaling-stroke; }
+.paidchart .worth { stroke: var(--primary); }
+.paidchart .paid { stroke: var(--muted); stroke-dasharray: 6 5; }
+.paidchart figcaption { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.paidchart .key { display: inline-block; width: 18px; height: 0; border-top: 3px solid var(--primary); margin-left: 8px; }
+.paidchart .key.paid { border-top: 3px dashed var(--muted); }
+.card.ahead { border-color: var(--coin); }
+
+/* Demo leaderboard */
+.board { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.board li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: var(--soft); }
+.board li.you { background: var(--primary-soft); outline: 2px solid var(--primary); }
+.board .rank { width: 1.6em; text-align: center; font-weight: 800; color: var(--muted); }
+.board li.you .rank { color: var(--primary); }
+.board svg { width: 30px; height: 30px; flex: none; }
+.board .sample { margin-left: 6px; font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 1px 5px; vertical-align: 2px; }

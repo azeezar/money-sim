@@ -3,7 +3,8 @@
  * Functions mutate the account passed in (a draft from the store) and return a result.
  * Long only: you can sell what you hold, not borrow to sell short.
  */
-import { is24h, priceAt, rangeBetween, round } from './market';
+import { BY_SYM, is24h, priceAt, rangeBetween, round } from './market';
+import { ADMIN } from './mode';
 import { isOpenUk, nextOpenUk } from './session';
 import { uid } from './format';
 import type { Account, Fill, Order, Side } from '../state/types';
@@ -13,7 +14,14 @@ export type Result = { ok: true; fill?: Fill; msg: string } | { ok: false; msg: 
 const EPS = 1e-9;
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
-export const LEVERAGE = [1, 2, 5, 25, 50] as const;
+/**
+ * Leverage a new buy may use. Regular users: none, 2× or 5×, and none at all on crypto, which already swings hard.
+ * The admin build keeps 25× and 50× for testing. Positions and orders opened before these limits keep their leverage.
+ */
+export function leverageFor(sym: string, admin = ADMIN): number[] {
+  if (BY_SYM[sym]?.kind === 'crypto') return [1];
+  return admin ? [1, 2, 5, 25, 50] : [1, 2, 5];
+}
 
 /** Price at which a leveraged long loses its whole margin and is closed. */
 export const liqPrice = (avg: number, lev: number): number => avg * (1 - 1 / lev);
@@ -103,6 +111,10 @@ export const marketOpen = (a: Account, sym: string, t: number): boolean => a.mod
 /** Validate and place an order. Market orders fill now; others wait in `orders`. */
 export function place(a: Account, o: PlaceOpts, feeRate: number, now: number): Result {
   const px = priceAt(o.sym, now, a.mode);
+  if (o.side === 'buy' && !leverageFor(o.sym).includes(o.lev ?? 1)) {
+    const ok = leverageFor(o.sym);
+    return { ok: false, msg: ok.length === 1 ? `Leverage is not available on ${o.sym}.` : `${o.lev}× leverage is not available. Choose ${ok.slice(1).map((x) => `${x}×`).join(' or ')}, or none.` };
+  }
   if (o.type === 'market' && !marketOpen(a, o.sym, now)) {
     const at = new Date(nextOpenUk(now)).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' });
     return { ok: false, msg: `The London market is closed until ${at}. Place a limit or stop order to trade at the open.` };

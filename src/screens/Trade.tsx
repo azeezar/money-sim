@@ -46,7 +46,7 @@ import {
   attachExits,
   clockOf,
   fmtQty,
-  LEVERAGE,
+  leverageFor,
   liqPrice,
   marketOpen,
   place,
@@ -962,7 +962,10 @@ function Ticket({
   const [sl, setSl] = useState("");
   const [tp, setTp] = useState("");
   const [riskPct, setRiskPct] = useState("1");
-  const [lev, setLev] = useState(1);
+  const [levPick, setLev] = useState(1);
+  // Switching to a symbol with fewer choices (crypto: none) drops back to no leverage.
+  const levs = leverageFor(sym);
+  const lev = levs.includes(levPick) ? levPick : 1;
   const px = priceAt(sym, now, d.mode);
   const held = acct.positions[sym]?.qty ?? 0;
   const closedNow = !marketOpen(acct, sym, now);
@@ -1051,11 +1054,16 @@ function Ticket({
           </div>
         </label>
       )}
-      {side === "buy" && (
+      {side === "buy" && levs.length === 1 && (
+        <p className="small muted" style={{ margin: 0 }}>
+          No leverage on crypto: its prices already swing hard enough.
+        </p>
+      )}
+      {side === "buy" && levs.length > 1 && (
         <div className="tv-field">
           <span>Leverage</span>
           <div className="tv-tfs full" role="group" aria-label="Leverage">
-            {LEVERAGE.map((x) => (
+            {levs.map((x) => (
               <button
                 key={x}
                 className={lev === x ? "on" + (x >= 25 ? " hot" : "") : ""}
@@ -1067,10 +1075,10 @@ function Ticket({
           </div>
           {lev > 1 && (
             <p className="small down" style={{ margin: 0 }}>
-              {lev}× multiplies gains and losses. A{" "}
-              {(100 / lev).toFixed(lev >= 25 ? 1 : 0)}% fall wipes out your
-              margin and the position is closed (liquidated). Real UK brokers
-              cap retail leverage far lower, e.g. 5× on shares and 2× on crypto.
+              ⚠️ {lev}× multiplies gains and losses. A{" "}
+              {(100 / lev).toFixed(lev >= 25 ? 1 : 0)}% fall wipes out the
+              money you put in and the position is closed (liquidated). Most
+              people who trade with leverage lose money.
             </p>
           )}
         </div>

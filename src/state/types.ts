@@ -11,6 +11,30 @@ export type ProfileId = 'safety' | 'steady' | 'explorer';
  */
 export type GameId = string;
 
+/** A question answered wrong, booked to come back. */
+export interface Miss {
+  /** "lessonId|question" */
+  k: string;
+  /** Day it is due back (YYYY-MM-DD). */
+  due: string;
+  /** How many reviews it has passed: 0, 1 or 2. Passing the third removes it. */
+  stage: number;
+}
+
+/** One sitting of the knowledge check. */
+export interface CheckResult {
+  form: 'A' | 'B';
+  /** Chosen option per question, as its index in the form's own order (0 is correct). */
+  answers: number[];
+  score: number;
+  /** Self-rated confidence, 1 to 5. */
+  confidence: number;
+  /** When it was finished (ISO time). */
+  at: string;
+  /** Lessons completed at the time. */
+  lessons: number;
+}
+
 export interface Quiz {
   why: string;
   when: string;
@@ -90,7 +114,7 @@ export interface State {
   /** Days with activity (YYYY-MM-DD), newest last, for the week view. Capped at 14. */
   active: string[];
   /** Questions answered wrong and not yet put right in practice, as "lessonId|question". */
-  missed: string[];
+  missed: Miss[];
   done: Record<string, true>;
   badges: Record<string, true>;
   perfect: number;
@@ -107,6 +131,8 @@ export interface State {
   portfolio: Account;
   /** Virtual cash the user chose to start the portfolio with (£1 to £10,000). Returns are measured from it. */
   portfolioStart: number;
+  /** Monthly auto-invest for the portfolio, and what it has paid in. */
+  invest: import('../lib/autoinvest').Invest;
   /** Trading simulator account for the 24-hour market. Opens at the Investor tier. */
   trading: Account;
   /** Trading simulator account that follows London market hours. */
@@ -127,6 +153,10 @@ export interface State {
   watchlist: string[];
   /** Daily 6pm reminder notification (iPhone app only). */
   reminder: boolean;
+  /** Research mode. Off by default; turning it off deletes the ID and the log. */
+  research: { on: boolean; id: string | null; since: string | null; log: import('../lib/research').ResearchEvent[] };
+  /** The knowledge check, before and after 5 lessons. */
+  checks: { pre?: CheckResult; post?: CheckResult };
   /** Unlock pop-ups already shown, by id. */
   seen: Record<string, true>;
 }

@@ -4,6 +4,8 @@ import { MAX_HEARTS, PORTFOLIO_START_CASH, TRADING_START_CASH } from '../lib/con
 import { ADMIN } from '../lib/mode';
 import { findLesson } from '../data/lessons';
 import { settle } from './settle';
+import { recordChanges } from '../lib/research';
+import { freshInvest } from '../lib/autoinvest';
 import { ITEMS } from '../components/wardrobe';
 import { toast } from '../ui/toast';
 import type { MarketMode } from '../lib/market';
@@ -55,6 +57,7 @@ export function defaultState(): State {
     rewardedMonths: [],
     portfolio: freshAccount(PORTFOLIO_START_CASH),
     portfolioStart: PORTFOLIO_START_CASH,
+    invest: freshInvest(),
     trading: freshAccount(TRADING_START_CASH),
     tradingUk: freshAccount(TRADING_START_CASH, 'uk'),
     tradeMode: '24h',
@@ -64,6 +67,8 @@ export function defaultState(): State {
     look: { color: 'classic', hat: 'none', eyes: 'none', neck: 'none', nick: '' },
     watchlist: DEFAULT_WATCHLIST.slice(),
     seen: {},
+    checks: {},
+    research: { on: false, id: null, since: null, log: [] },
     reminder: false,
   };
 }
@@ -106,6 +111,9 @@ export function hydrate(p: Partial<State>): State {
     reading: { ...p.reading },
     look: { ...base.look, ...p.look },
     seen: { ...p.seen },
+    checks: { ...p.checks },
+    invest: { ...freshInvest(), ...p.invest },
+    research: { ...base.research, ...p.research },
     watchlist: p.watchlist?.length ? p.watchlist : base.watchlist,
   } as State;
   for (const [g, v] of Object.entries(p.games ?? {})) merged.games[g] = { ...freshGame(), ...v };
@@ -114,6 +122,8 @@ export function hydrate(p: Partial<State>): State {
   // Lessons from before the 32-lesson curriculum no longer exist, so their progress is dropped.
   for (const id of Object.keys(merged.done ?? {})) if (findLesson(id)) done[id] = true;
   merged.done = done;
+  // Missed questions used to be plain keys, practised straight away. They become due today.
+  merged.missed = (merged.missed ?? []).map((m) => (typeof m === 'string' ? { k: m, due: dayKey(), stage: 0 } : m));
   if (merged.badges?.knowledgeable) {
     merged.badges = { ...merged.badges, investor: true };
     delete merged.badges.knowledgeable;
@@ -152,6 +162,7 @@ export function update(fn: (s: State) => void): void {
   rollover(s);
   fn(s);
   settle(s);
+  recordChanges(state, s);
   for (const i of ITEMS) if (i.xp > state.xp && i.xp <= s.xp) toast(`Wardrobe unlock: ${i.name}! Dress up on the Mascot tab.`);
   commit(s);
 }
