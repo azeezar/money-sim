@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { makeCats } from './budget';
 import { makeResult } from './knowledge';
 import { exportCsv, exportJson, MAX_EVENTS } from './research';
-import { addTxn, closeMonth, joinResearch, leaveResearch, logAnswer, portfolioTrade, saveCheck } from '../state/actions';
+import { addTxn, closeMonth, joinResearch, leaveResearch, logAnswer, logScam, portfolioTrade, saveCheck } from '../state/actions';
 import { defaultState, getState, replaceState, update } from '../state/store';
 
 const adult = () =>
@@ -20,7 +20,7 @@ describe('research mode', () => {
   });
 
   it('logs checks (including earlier ones), lesson answers, budget months and trades, with a random ID', () => {
-    saveCheck('pre', makeResult(getState(), 'A', Array(10).fill(0), 3));
+    saveCheck('pre', makeResult(getState(), 'starter', 'A', Array(10).fill(0), 3));
     joinResearch();
     const id = getState().research.id!;
     expect(id).toMatch(/^P-[0-9A-F]{8}$/);
@@ -29,6 +29,7 @@ describe('research mode', () => {
     addTxn('food', 300, 'Dinner with Sam');
     closeMonth();
     expect(portfolioTrade('MSXF', 'buy', 500).ok).toBe(true);
+    expect(getState().research.log[0].data).toMatchObject({ path: 'starter', form: 'A' });
     const types = getState().research.log.map((e) => e.type);
     expect(types).toEqual(['knowledge_check', 'lesson_answer', 'lesson_answer', 'budget_month', 'trade']);
     const plan = getState().research.log[2].data;
@@ -81,5 +82,18 @@ describe('research mode', () => {
     expect(log).toHaveLength(MAX_EVENTS);
     expect(log[0].t).toBe('1');
     expect(log.at(-1)?.data.question).toBe('newest');
+  });
+
+  it('logs Scam Spotter answers only with consent, and never for under-18s', () => {
+    logScam('parcel-fee', 'scam', true);
+    expect(getState().research.log).toHaveLength(0);
+    joinResearch();
+    const before = getState().research.log.length;
+    logScam('parcel-fee', 'scam', true);
+    expect(getState().research.log.slice(before)).toMatchObject([{ type: 'scam_answer', data: { card: 'parcel-fee', choice: 'scam', correct: true } }]);
+    update((s) => void (s.dob = new Date().getFullYear() - 15 + '-01-01'));
+    const n = getState().research.log.length;
+    logScam('prize', 'safe', false);
+    expect(getState().research.log.length).toBe(n);
   });
 });

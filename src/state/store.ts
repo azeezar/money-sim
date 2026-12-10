@@ -1,3 +1,5 @@
+import { onWear } from '../lib/perks';
+import { celebrate, cheerFor } from '../lib/cheer';
 import { useSyncExternalStore } from 'react';
 import { dayKey } from '../lib/format';
 import { MAX_HEARTS, PORTFOLIO_START_CASH, TRADING_START_CASH } from '../lib/config';
@@ -6,7 +8,8 @@ import { findLesson } from '../data/lessons';
 import { settle } from './settle';
 import { recordChanges } from '../lib/research';
 import { freshInvest } from '../lib/autoinvest';
-import { ITEMS } from '../components/wardrobe';
+import { ITEMS, SLOTS, item } from '../components/wardrobe';
+import { freshLife } from '../lib/life';
 import { toast } from '../ui/toast';
 import type { MarketMode } from '../lib/market';
 import type { Account, GameState, State } from './types';
@@ -64,7 +67,10 @@ export function defaultState(): State {
     reading: {},
     readingHidden: false,
     badgesHidden: false,
-    look: { color: 'classic', hat: 'none', eyes: 'none', neck: 'none', nick: '' },
+    look: { color: 'classic', bg: 'none', hat: 'none', face: 'none', eyes: 'none', neck: 'none', held: 'none', nick: '' },
+    owned: [],
+    life: freshLife(),
+    outfits: [],
     watchlist: DEFAULT_WATCHLIST.slice(),
     seen: {},
     checks: {},
@@ -113,6 +119,7 @@ export function hydrate(p: Partial<State>): State {
     seen: { ...p.seen },
     checks: { ...p.checks },
     invest: { ...freshInvest(), ...p.invest },
+    life: { ...freshLife(), ...p.life },
     research: { ...base.research, ...p.research },
     watchlist: p.watchlist?.length ? p.watchlist : base.watchlist,
   } as State;
@@ -130,6 +137,8 @@ export function hydrate(p: Partial<State>): State {
   }
   // Saves from before date of birth was asked held a plain age. Drop it so the app asks for the date once.
   delete (merged as Partial<State> & { age?: unknown }).age;
+  // Older saves get a start date for the backup reminder: their oldest recent active day.
+  merged.since ??= [...(merged.active ?? [])].sort()[0] ?? dayKey();
   rollover(merged);
   return merged;
 }
@@ -146,10 +155,14 @@ export const subscribe = (f: () => void): (() => void) => {
   };
 };
 
+/** When the save last reached this device's storage, for the "Saved on this device" note. */
+export let savedAt = 0;
+
 function commit(next: State): void {
   state = next;
   try {
     localStorage.setItem(KEY, JSON.stringify(next));
+    savedAt = Date.now();
   } catch {
     /* storage can be blocked; the app still works in memory */
   }
@@ -161,10 +174,13 @@ export function update(fn: (s: State) => void): void {
   const s = structuredClone(state);
   rollover(s);
   fn(s);
+  for (const { slot } of SLOTS) { const it = item(slot, s.look[slot]); if (it?.perk) onWear(s, it); }
   settle(s);
   recordChanges(state, s);
-  for (const i of ITEMS) if (i.xp > state.xp && i.xp <= s.xp) toast(`Wardrobe unlock: ${i.name}! Dress up on the Mascot tab.`);
+  for (const i of ITEMS) if (!i.stars && !i.badge && i.xp > state.xp && i.xp <= s.xp) toast(`Wardrobe unlock: ${i.name}! Dress up on the Mascot tab.`);
+  const cheer = cheerFor(state, s);
   commit(s);
+  if (cheer) celebrate();
 }
 
 export function resetStore(): void {
@@ -189,13 +205,14 @@ export const useStore = (): State => useSyncExternalStore(subscribe, getState, g
 export function exportSave(): string {
   let bin = '';
   for (const b of new TextEncoder().encode(JSON.stringify(state))) bin += String.fromCharCode(b); // no spread: big saves overflow the call stack
-  return 'MS1:' + btoa(bin);
+  return 'IFD1:' + btoa(bin);
 }
 
 /** Restores a backup code. Returns false, changing nothing, when the code is not a valid save. */
 export function importSave(code: string): boolean {
   try {
-    const b64 = code.trim().replace(/^MS1:/, '');
+    // MS1: codes were made before the rename to IFD and still restore.
+    const b64 = code.trim().replace(/^(IFD1|MS1):/, '');
     const p = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)))) as Partial<State>;
     if (!p || p.v !== 2 || typeof p.onboarded !== 'boolean') return false;
     replaceState(p);

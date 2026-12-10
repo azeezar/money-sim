@@ -24,7 +24,7 @@ export function Research() {
     return (
       <div className="card">
         <h3>Research mode</h3>
-        <p className="muted small">Research mode is for people aged 18 and over. Nothing you do in Money Sim is logged for research.</p>
+        <p className="muted small">Research mode is for people aged 18 and over. Nothing you do in IFD is logged for research.</p>
       </div>
     );
 
@@ -40,10 +40,10 @@ export function Research() {
             Thank you for taking part. Your participant ID is <b className="num">{r.id}</b>. <span className="num">{r.log.length}</span> {r.log.length === 1 ? 'event is' : 'events are'} logged on this device. Nothing is sent anywhere: export the file and share it yourself.
           </p>
           <div className="row">
-            <button className="btn ghost grow" onClick={() => download(`money-sim-${r.id}.json`, exportJson(s), 'application/json')}>
+            <button className="btn ghost grow" onClick={() => download(`ifd-${r.id}.json`, exportJson(s), 'application/json')}>
               Export my data (JSON)
             </button>
-            <button className="btn ghost grow" onClick={() => download(`money-sim-${r.id}.csv`, exportCsv(s), 'text/csv')}>
+            <button className="btn ghost grow" onClick={() => download(`ifd-${r.id}.csv`, exportCsv(s), 'text/csv')}>
               Export my data (CSV)
             </button>
           </div>
@@ -79,14 +79,14 @@ function Consent({ onClose }: { onClose: () => void }) {
         <div className="lbody">
           <span className="tag">Research mode</span>
           <h1 id="consent-h">Taking part in the study</h1>
-          <p>Money Sim is part of a university dissertation on how people learn about saving and investing. You can help by letting the app keep a record of how you use it.</p>
+          <p>IFD is part of a university dissertation on how people learn about saving and investing. You can help by letting the app keep a record of how you use it.</p>
           <div className="learnsec">
             <h3>What is recorded</h3>
-            <p>Your knowledge check answers and scores, your answers to lesson questions, each budget month you close (income, spending and savings) and your virtual trades. Each record has a time stamp and a random participant ID.</p>
+            <p>Your knowledge check answers and scores, your answers to lesson questions, each budget month you close (income, spending and savings), your virtual trades, your Scam Spotter answers and the choices you make in life events. Each record has a time stamp and a random participant ID.</p>
           </div>
           <div className="learnsec">
             <h3>What is never recorded</h3>
-            <p>Your name, date of birth, goal name or spending notes. Nothing about anyone under 18. All money in Money Sim is virtual.</p>
+            <p>Your name, date of birth, goal name or spending notes. Nothing about anyone under 18. All money in IFD is virtual.</p>
           </div>
           <div className="learnsec">
             <h3>Where it goes</h3>

@@ -18,7 +18,7 @@ export class Crash extends Component<{ children: ReactNode }, { failed: boolean;
           </div>
           <div className="col">
             <button className="btn wide" onClick={() => location.reload()}>
-              Reload Money Sim
+              Reload IFD
             </button>
             <button className="btn ghost wide" onClick={() => navigator.clipboard?.writeText(exportSave()).then(() => this.setState({ copied: true }))}>
               {this.state.copied ? 'Backup code copied' : 'Copy a backup code first'}

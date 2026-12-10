@@ -1,8 +1,12 @@
+import { perfectStars, spendHint } from '../lib/perks';
+import type { Path } from '../data/knowledge';
+import { NEW_USER_TABS, setShown, type TabId, type Tabs } from '../lib/tabs';
 import { makeCats, replan, summarise } from '../lib/budget';
 import { REVIEW_ID, missKey, missed, passed } from '../lib/review';
 import { freshInvest, runPlan, type Plan } from '../lib/autoinvest';
 import { isAdult } from '../lib/access';
 import { logEvent, logging, newParticipantId } from '../lib/research';
+import { apply as applyLife, roll } from '../lib/life';
 import {
   CAPACITY,
   FREEZE_COST,
@@ -25,10 +29,11 @@ import { dayKey, uid } from '../lib/format';
 import { levelFor, monthReward } from '../lib/progress';
 import { profileFor } from '../data/profiles';
 import { toast } from '../ui/toast';
+import { bumpWeek } from '../lib/daily';
 import { addXP, touchDay } from './helpers';
 import { freshAccount, freshGame, getState, update } from './store';
 import type { CheckResult, Fill, GameId, MascotId, MonthRecord, Quiz, Slot, State } from './types';
-import { isOpen, item } from '../components/wardrobe';
+import { isOpen, item, ownKey, surprise } from '../components/wardrobe';
 
 /* ------------------------------------------------------------ onboarding */
 
@@ -48,6 +53,7 @@ export interface OnboardingDraft {
 export function completeOnboarding(d: OnboardingDraft, retake: boolean): void {
   update((s) => {
     s.quiz = d.quiz;
+    s.since ??= dayKey();
     s.profile = profileFor(d.quiz);
     s.name = d.name;
     if (d.dob !== undefined) s.dob = d.dob;
@@ -62,6 +68,7 @@ export function completeOnboarding(d: OnboardingDraft, retake: boolean): void {
     s.xp = PLACEMENT[d.quiz.know ?? 'new'] ?? 0;
     s.wallet = 0;
     s.stars = 10;
+    s.tabs = structuredClone(NEW_USER_TABS);
     s.onboarded = true;
   });
 }
@@ -84,14 +91,22 @@ export function refillHearts(): boolean {
   return ok;
 }
 
+/** Spend today's extra-hint perk. */
+export function takeHint(): boolean {
+  let ok = false;
+  update((s) => void (ok = spendHint(s)));
+  return ok;
+}
+
 export function finishLesson(id: string, mistakes: number, replay: boolean): { gain: number; perfect: boolean } {
   const perfect = mistakes === 0;
   const gain = (replay ? LESSON_XP.replay : LESSON_XP.first) + (perfect ? LESSON_XP.perfect : 0);
   update((s) => {
     addXP(s, gain);
     if (id !== REVIEW_ID) s.done[id] = true;
+    bumpWeek(s, 'lessons', 1);
     s.quests.lesson = 1;
-    if (perfect) s.perfect++;
+    if (perfect) (s.perfect++, perfectStars(s));
     touchDay(s);
   });
   return { gain, perfect };
@@ -413,13 +428,43 @@ export const toggleBadgesHidden = (): void => update((s) => void (s.badgesHidden
 
 /* ------------------------------------------------------------------ mascot */
 
-/** Wear an item. Refused when it does not exist or the user's XP has not unlocked it yet. */
+/** Wear an item. Refused when it does not exist or has not been unlocked yet. */
 export function wear(slot: Slot, id: string): boolean {
   const it = item(slot, id);
-  if (!it || !isOpen(it, getState().xp)) return false;
+  if (!it || !isOpen(it, getState())) return false;
   update((s) => void (s.look[slot] = id));
   return true;
 }
+
+/** Buy a star item once, and put it on. Refused without enough stars or XP. */
+export function buyItem(slot: Slot, id: string): boolean {
+  const it = item(slot, id);
+  const s0 = getState();
+  if (!it?.stars || s0.owned.includes(ownKey(it)) || s0.stars < it.stars || s0.xp < it.xp || (it.badge && !s0.badges[it.badge])) return false;
+  update((s) => {
+    s.stars -= it.stars!;
+    s.owned.push(ownKey(it));
+    s.look[slot] = id;
+  });
+  return true;
+}
+
+export const MAX_OUTFITS = 3;
+/** Save the current look over outfit `i`, or as a new one when `i` is the next free place. */
+export function saveOutfit(i: number): void {
+  if (i < 0 || i >= MAX_OUTFITS || i > getState().outfits.length) return;
+  update((s) => {
+    const { nick: _, ...outfit } = s.look;
+    s.outfits[i] = outfit;
+  });
+}
+export const deleteOutfit = (i: number): void => update((s) => void s.outfits.splice(i, 1));
+/** Put on a saved outfit. Each item is checked again, so nothing locked can be worn. */
+export const wearOutfit = (i: number): void => {
+  const o = getState().outfits[i];
+  if (o) for (const [slot, id] of Object.entries(o)) wear(slot as Slot, id);
+};
+export const surpriseMe = (): void => update((s) => void (s.look = surprise(s)));
 
 export const setNick = (nick: string): void => update((s) => void (s.look.nick = nick.slice(0, 16)));
 
@@ -440,6 +485,28 @@ export function startPortfolio(amount: number): void {
 
 export const setDob = (dob: string): void => update((s) => void (s.dob = dob));
 export const saveCheck = (which: 'pre' | 'post', r: CheckResult): void => update((s) => void (s.checks[which] ??= r));
+/** Switch the lesson path. Moving to Confident gives the same head start as answering "some" at sign-up (lifetime XP only). */
+export const setLessonPath = (p: Path): void =>
+  update((s) => {
+    s.learnPath = p;
+    if (p === 'confident') s.xp = Math.max(s.xp, PLACEMENT.some);
+  });
+export const setTabs = (t: Tabs | undefined): void => update((s) => void (s.tabs = t));
+export const showTab = (id: TabId): void => update((s) => void (s.tabs = setShown(s.tabs, id, true)));
+
+/** Show the tour again (Profile). */
+export const replayTour = (): void => update((s) => void delete s.seen.tour);
+
+/** The daily money minute: answering it, right or wrong, counts as today's activity and keeps the streak. No XP, so it can't be farmed. */
+export const doMinute = (): void =>
+  update((s) => {
+    if (s.minute === dayKey()) return;
+    s.minute = dayKey();
+    touchDay(s);
+  });
+
+export const setA11y = (a: NonNullable<State['a11y']>): void => update((s) => void (s.a11y = { ...s.a11y, ...a }));
+
 export const markSeen = (ids: string[]): void => update((s) => ids.forEach((id) => (s.seen[id] = true)));
 
 /* ----------------------------------------------------------- research mode */
@@ -451,7 +518,7 @@ export function joinResearch(): void {
     // Consent covers knowledge checks already taken, so they are added with the time they were taken.
     for (const k of ['pre', 'post'] as const) {
       const r = s.checks[k];
-      if (r) s.research.log.push({ t: r.at, type: 'knowledge_check', data: { sitting: k, form: r.form, score: r.score, confidence: r.confidence, answers: r.answers, lessons_done: r.lessons } });
+      if (r) s.research.log.push({ t: r.at, type: 'knowledge_check', data: { sitting: k, path: r.path ?? 'original', form: r.form, score: r.score, confidence: r.confidence, answers: r.answers, lessons_done: r.lessons } });
     }
   });
 }
@@ -467,6 +534,28 @@ export function logAnswer(lessonId: string, question: string, step: number, corr
     logEvent(s, 'lesson_answer', { lesson: lessonId, step, ...(!own && { question }), correct, mode });
   });
 }
+
+/** Research mode only (consent given, adults only): one Scam Spotter answer. */
+export function logScam(card: string, choice: 'scam' | 'safe', correct: boolean): void {
+  if (logging(getState())) update((s) => logEvent(s, 'scam_answer', { card, choice, correct }));
+}
+
+/** Deal a life event when one is due. Runs when the app opens. */
+export const rollLife = (): void => {
+  const l = getState().life;
+  if (l.on && !l.pending && (!l.next || dayKey() >= l.next)) update((s) => roll(s));
+};
+/** Settle the waiting life event the chosen way. Logged in research mode only (consent given, adults only). */
+export function chooseLife(choice: string): boolean {
+  let ok = false;
+  update((s) => {
+    const ev = s.life.pending;
+    ok = applyLife(s, choice);
+    if (ok) logEvent(s, 'life_event', { event: ev!, choice });
+  });
+  return ok;
+}
+export const setLifeOn = (on: boolean): void => update((s) => void ((s.life.on = on), on || (s.life.pending = null)));
 
 /* ------------------------------------------------------ monthly auto-invest */
 

@@ -28,7 +28,7 @@ export function Backup({ onRestored }: { onRestored?: () => void }) {
         disabled={!code.trim()}
         onClick={() => {
           const ok = importSave(code);
-          setMsg(ok ? { ok, t: 'Progress restored.' } : { ok, t: 'That code is not a valid Money Sim backup. Nothing was changed.' });
+          setMsg(ok ? { ok, t: 'Progress restored.' } : { ok, t: 'That code is not a valid IFD backup. Nothing was changed.' });
           if (ok) onRestored?.();
         }}
       >

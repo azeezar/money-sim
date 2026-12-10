@@ -9,7 +9,8 @@ import { toast } from '../ui/toast';
 import { HEART_REFILL_COST } from '../lib/config';
 import { shuffle } from '../lib/format';
 import { REVIEW_ID, reviewSteps } from '../lib/review';
-import { finishLesson, logAnswer, loseHeart, noteMiss, refillHearts, reviewed } from '../state/actions';
+import { hintReady } from '../lib/perks';
+import { finishLesson, logAnswer, loseHeart, noteMiss, refillHearts, reviewed, takeHint } from '../state/actions';
 import { getState, useStore } from '../state/store';
 import { Icon } from '../ui/Icon';
 
@@ -28,6 +29,8 @@ interface Ui {
   ord: number[];
   fb: { ok: boolean; why: string } | null;
   m: MatchState | null;
+  /** A wrong option crossed out by the extra-hint perk. */
+  out?: number;
 }
 
 function prep(st: Step): Ui {
@@ -343,12 +346,23 @@ export function LessonScreen({ id, onClose, onGames, onPlay }: { id: string; onC
           {ui.ord.map((ix) => {
             const cls = ui.fb ? (ix === right ? 'ok' : ix === ui.sel ? 'no' : '') : ix === ui.sel ? 'sel' : '';
             return (
-              <button key={ix} className={'opt ' + cls} disabled={!!ui.fb} onClick={() => setUi({ ...ui, sel: ix })}>
+              <button key={ix} className={'opt ' + cls + (ix === ui.out ? ' gone' : '')} disabled={!!ui.fb || ix === ui.out} onClick={() => setUi({ ...ui, sel: ix })}>
                 {options[ix]}
               </button>
             );
           })}
         </div>
+        {st.k === 'mc' && options.length > 2 && !ui.fb && ui.out === undefined && hintReady(s) && (
+          <button
+            className="linkish small"
+            onClick={() => {
+              const wrong = ui.ord.filter((ix) => ix !== right && ix !== ui.sel);
+              if (wrong.length && takeHint()) setUi({ ...ui, out: wrong[Math.floor(Math.random() * wrong.length)] });
+            }}
+          >
+            💡 Use my extra hint (wardrobe perk)
+          </button>
+        )}
       </>
     );
     foot = ui.fb ? (
@@ -388,7 +402,7 @@ function Buddy({ id, mood }: { id: MascotId; mood?: Mood }) {
   const line = useMemo(() => say[Math.floor(Math.random() * say.length)], [say]);
   return (
     <div className={'buddy' + (mood ? ' ' + mood : '')} aria-live="polite">
-      <Mascot key={mood ?? 'idle'} id={id} size={64} mood={mood} />
+      <Mascot key={mood ?? 'idle'} id={id} size={64} mood={mood ?? 'thinking'} />
       <span className="bubble">{line}</span>
     </div>
   );

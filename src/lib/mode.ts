@@ -5,4 +5,4 @@
  *    the trading simulator unlocked, and an Admin tab that edits any part of the saved state.
  */
 export const ADMIN: boolean = import.meta.env.MODE === 'admin';
-export const APP_NAME = 'Money Sim';
+export const APP_NAME = 'IFD';

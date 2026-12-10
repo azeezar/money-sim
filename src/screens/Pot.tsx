@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { GUIDE, insights, spentIn, summarise } from '../lib/budget';
+import { GUIDE, afford, insights, spentIn, summarise } from '../lib/budget';
 import { BUDGET_XP } from '../lib/config';
 import { gbp, money } from '../lib/format';
 import { monthReward } from '../lib/progress';
 import { addCat, addDeposit, addTxn, autoPlan, closeMonth, removeCat, removeTxn, saveGoal, savePlan, setPlanned } from '../state/actions';
 import { useStore } from '../state/store';
+import { LifeEvents } from '../components/LifeEvents';
 import type { BudgetCat, MonthRecord } from '../state/types';
 import { toast } from '../ui/toast';
 
@@ -106,6 +107,7 @@ export function Pot({ onGames }: { onGames: () => void }) {
 
   return (
     <>
+      {s.life.pending && <LifeEvents s={s} />}
       <div className="card">
         <span className="tag">Virtual pot · {g.name}</span>
         <div className="big num">{gbp(g.saved)}</div>
@@ -248,6 +250,10 @@ export function Pot({ onGames }: { onGames: () => void }) {
         </div>
         <p className="muted small">A category with nothing spent this month can be removed with its ×.</p>
       </div>
+
+      {!s.life.pending && <LifeEvents s={s} />}
+
+      <AffordCheck />
 
       <Insights />
 
@@ -433,6 +439,61 @@ function Insights() {
             Average {money(Math.round(avg))} a month · goal hit in {past.filter((h) => h.hit).length} of the last {past.length}
           </p>
         </>
+      )}
+    </div>
+  );
+}
+
+/** Type a price, see what it does to this month and to the goal. Informs, doesn't judge. */
+function AffordCheck() {
+  const s = useStore();
+  const b = s.budget;
+  const [price, setPrice] = useState('');
+  const [cat, setCat] = useState(() => (b.cats.find((c) => c.kind === 'want') ?? b.cats[0])?.id ?? '');
+  const n = num(price);
+  const a = n > 0 && b.cats.length ? afford(b, s.monthly, s.goal, n, cat) : null;
+  const catName = b.cats.find((c) => c.id === cat)?.name ?? '';
+  return (
+    <div className="card">
+      <h3>Can I afford it?</h3>
+      <p className="muted small">Type a price to see what it would do to this month and to your goal. Nothing is logged.</p>
+      <div className="row">
+        <label className="field grow" htmlFor="af-price">
+          Price (£)
+          <input id="af-price" type="number" inputMode="decimal" min={0} placeholder="60" value={price} onChange={(e) => setPrice(e.target.value)} />
+        </label>
+        <label className="field grow" htmlFor="af-cat">
+          Category
+          <select id="af-cat" value={cat} onChange={(e) => setCat(e.target.value)}>
+            {b.cats.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {a && (
+        <div className="afford" aria-live="polite">
+          <p>
+            <b>This month:</b> {money(Math.max(0, a.leftNow))} left to spend
+            {a.fromSaving > 0 ? `, so ${money(a.fromSaving)} of this would come out of this month's saving.` : `, ${money(a.leftAfter)} after this.`}
+          </p>
+          <p>
+            <b>Your goal:</b>{' '}
+            {a.delayWeeks === 0
+              ? s.goal.saved >= s.goal.target
+                ? 'already reached, so its date does not change.'
+                : 'its date does not change.'
+              : a.delayWeeks === null
+                ? 'you are not setting money aside each month yet, so there is no date to move.'
+                : `${s.goal.name} would be about ${a.delayWeeks} ${a.delayWeeks === 1 ? 'week' : 'weeks'} later.`}
+          </p>
+          <p>
+            <b>Need or want:</b> {catName} is marked as a {a.kind}
+            {a.catLeft >= 0 ? `, with ${money(a.catLeft)} of its plan left after this.` : `. This would take it ${money(-a.catLeft)} over its plan.`}
+          </p>
+        </div>
       )}
     </div>
   );

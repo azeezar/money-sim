@@ -38,7 +38,7 @@ export interface Instrument {
 }
 
 export const INSTRUMENTS: Instrument[] = [
-  { sym: 'MSX', name: 'Money Sim 100 Index', kind: 'index', sector: 'Index', base: 7800, vol: 0.15, drift: 0.05, desc: 'A made-up index of the 100 largest simulated companies. It cannot be bought directly; track it with MSXF.' },
+  { sym: 'MSX', name: 'IFD 100 Index', kind: 'index', sector: 'Index', base: 7800, vol: 0.15, drift: 0.05, desc: 'A made-up index of the 100 largest simulated companies. It cannot be bought directly; track it with MSXF.' },
   { sym: 'MSXF', name: 'MSX 100 Tracker Fund', kind: 'fund', sector: 'Index fund', base: 7.8, vol: 0.15, drift: 0.05, dps: 0.24, ocf: 0.0015, desc: 'A low-cost fund that copies the MSX 100 index. Broad, cheap and diversified.' },
   { sym: 'WRLD', name: 'Global All-World Fund', kind: 'fund', sector: 'Index fund', base: 112, vol: 0.14, drift: 0.06, dps: 2.0, ocf: 0.002, desc: 'Thousands of companies across developed and emerging markets, in one fund.' },
   { sym: 'BOND', name: 'Gilt and Bond Fund', kind: 'fund', sector: 'Bonds', base: 98, vol: 0.06, drift: 0.02, dps: 3.4, ocf: 0.001, desc: 'Government and company bonds. Lower swings than shares, lower expected growth.' },

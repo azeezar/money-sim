@@ -85,7 +85,9 @@ export function Onboarding({ retake, onDone }: { retake: boolean; onDone: () => 
       <>
         <div className="col center">
           <Mascot id={d.mascot} size={96} />
-          <h1>Welcome to Money Sim</h1>
+          <h1 className="ifd-big">IFD</h1>
+          <p className="ifd-sub">Investing For Dummies</p>
+          <p className="ifd-line">No jargon, no judgement. Everyone starts somewhere.</p>
           <p className="muted">Learn how saving and investing work, build a virtual portfolio, and practise trading with pretend money, so you see the risks before they cost you anything.</p>
         </div>
         <label className="field" htmlFor="ob-name">
@@ -214,7 +216,7 @@ export function Onboarding({ retake, onDone }: { retake: boolean; onDone: () => 
           </button>
         </div>
         <p className="muted small" style={{ textAlign: 'center' }}>
-          All money in Money Sim is virtual. This is education, not financial advice.
+          All money in IFD is virtual. This is education, not financial advice.
         </p>
       </div>
     </div>
@@ -251,7 +253,7 @@ export function AgeGate() {
           <div className="col center">
             <Mascot id={s.mascot} size={84} />
             <h1>One quick question</h1>
-            <p className="muted">Money Sim now tailors what you see to your age. Some features, like the trading simulator, are for over 18s only.</p>
+            <p className="muted">IFD now tailors what you see to your age. Some features, like the trading simulator, are for over 18s only.</p>
           </div>
           <AgeField value={v} onChange={setV} />
         </div>

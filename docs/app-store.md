@@ -6,7 +6,8 @@ Notes for submitting the iOS app. Apple's rules change, so check each item again
 
 - [ ] **Privacy policy URL.** Apple needs a public web link. Host `PRIVACY.md` somewhere public (the GitHub repo is private, so GitHub Pages needs a public repo or a paid plan). Fill in the contact line first.
 - [ ] **App Privacy ("nutrition label").** Answer **Data Not Collected**: nothing leaves the device.
-- [ ] **App icon.** The app still uses the default Capacitor icon. Add a 1024×1024 icon in Xcode's asset catalog.
+- [ ] **App name** is IFD (`CFBundleDisplayName` in `Info.plist` and `appName` in `capacitor.config.ts`).
+- [ ] **App icon.** A placeholder IFD icon is in place (source: `docs/icon/ifd-icon.svg`). Replace it with a designed one: a 1024×1024 px square PNG, no transparency and no rounded corners (iOS rounds them), saved over `ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png` (plus a dark version as `AppIcon-dark.png`).
 - [ ] **Apple Developer account** (paid yearly), a bundle id you own (currently `com.moneysim.app` in `capacitor.config.ts`) and signing set up in Xcode.
 - [ ] **Screenshots** for 6.9" and 6.5" iPhones at least.
 - [ ] **Content review.** Have the lessons checked by someone qualified, especially UK tax, ISA and pension figures.

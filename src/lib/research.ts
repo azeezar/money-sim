@@ -5,7 +5,7 @@ import type { Account, State } from '../state/types';
  * Research mode: opt-in, adults only, and nothing identifying.
  * Events carry a random participant ID, a timestamp and numbers or lesson text, never a name, date of birth or free-text note.
  */
-export type EventType = 'knowledge_check' | 'lesson_answer' | 'budget_month' | 'trade';
+export type EventType = 'knowledge_check' | 'lesson_answer' | 'budget_month' | 'trade' | 'scam_answer' | 'life_event';
 export interface ResearchEvent {
   t: string;
   type: EventType;
@@ -45,7 +45,7 @@ export function recordChanges(prev: State, next: State): void {
   if (!logging(next)) return;
   for (const k of ['pre', 'post'] as const) {
     const r = next.checks[k];
-    if (r && !prev.checks[k]) logEvent(next, 'knowledge_check', { sitting: k, form: r.form, score: r.score, confidence: r.confidence, answers: r.answers, lessons_done: r.lessons });
+    if (r && !prev.checks[k]) logEvent(next, 'knowledge_check', { sitting: k, path: r.path ?? 'original', form: r.form, score: r.score, confidence: r.confidence, answers: r.answers, lessons_done: r.lessons });
   }
   const months = next.budget.history.slice(prev.budget.history.length);
   for (const m of months) logEvent(next, 'budget_month', { month: m.n, income: m.income, spent: m.spent, saved: m.saved, target: m.target, hit: m.hit });

@@ -25,6 +25,9 @@ if (Capacitor.isNativePlatform()) {
   document.addEventListener('click', (e) => (e.target as Element).closest?.('button:not(:disabled)') && buzz());
 }
 
+// Work with no connection on the website (http/https only: the iPhone app and the single file already work offline).
+if (import.meta.env.PROD && 'serviceWorker' in navigator && location.protocol.startsWith('http')) void navigator.serviceWorker.register('./sw.js').catch(() => {});
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <Crash>

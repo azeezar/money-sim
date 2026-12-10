@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { Mascot, MASCOTS, buddyName } from '../components/Mascot';
 import { Backup } from '../components/Backup';
 import { Research } from '../components/Research';
+import { CustomiseTabs } from '../components/CustomiseTabs';
 import { Leaderboard } from '../components/Leaderboard';
 import { Compare } from './KnowledgeCheck';
 import { POST_AFTER_LESSONS, lessonsDone } from '../lib/knowledge';
-import { setUiStyle, toggleBadgesHidden } from '../state/actions';
+import { replayTour, setA11y, setLifeOn, setUiStyle, toggleBadgesHidden } from '../state/actions';
 import { Quests } from '../components/Quests';
 import { XpBar } from '../components/XpBar';
 import { BADGES } from '../data/badges';
@@ -26,7 +27,7 @@ import { useNow } from '../ui/useNow';
 const pctS = (r: number) => `${r >= 0 ? '+' : '−'}${Math.abs(r * 100).toFixed(1)}%`;
 
 /** Everything about the user in one place: money, goals, learning, rewards and settings. */
-export function Profile({ onRetake, go }: { onRetake: () => void; go: (v: 'pot' | 'portfolio' | 'trade' | 'learn') => void }) {
+export function Profile({ onRetake, onWelcome, go }: { onRetake: () => void; onWelcome: () => void; go: (v: 'pot' | 'portfolio' | 'trade' | 'learn') => void }) {
   const s = useStore();
   const now = useNow(5000);
   const theme = useTheme();
@@ -245,6 +246,33 @@ export function Profile({ onRetake, go }: { onRetake: () => void; go: (v: 'pot' 
         <p className="muted small">Playful is bright and bouncy. Classic is calmer, with serif headings and muted colours. {isAdult(s) ? 'Adults start on Classic.' : 'Under-18s start on Playful.'}</p>
       </div>
 
+      <div className="card">
+        <h3>Accessibility</h3>
+        <div className="seg-s" role="group" aria-label="Text size">
+          {(['Normal', 'Large', 'Larger'] as const).map((t, i) => (
+            <button key={t} className={(s.a11y?.text ?? 0) === i ? 'on' : ''} aria-pressed={(s.a11y?.text ?? 0) === i} onClick={() => setA11y({ text: i as 0 | 1 | 2 })}>
+              {t} text
+            </button>
+          ))}
+        </div>
+        <label className="check">
+          <input type="checkbox" role="switch" checked={!!s.a11y?.calm} onChange={(e) => setA11y({ calm: e.target.checked })} />
+          <span>Calm mode: no mascot motion or moving scenes</span>
+        </label>
+        <p className="muted small">Your device’s reduce-motion setting also stops the motion.</p>
+      </div>
+
+      <CustomiseTabs s={s} />
+
+      <div className="card">
+        <h3>Life events</h3>
+        <p className="muted small">Occasional virtual surprises in My budget, like a repair bill or an extra shift, where you choose how to pay. Emergency fund: {gbp(s.life.fund)}.</p>
+        <label className="check">
+          <input type="checkbox" role="switch" checked={s.life.on} onChange={(e) => setLifeOn(e.target.checked)} />
+          <span>Show life events</span>
+        </label>
+      </div>
+
       {native && (
         <div className="card">
           <h3>Daily reminder</h3>
@@ -265,7 +293,7 @@ export function Profile({ onRetake, go }: { onRetake: () => void; go: (v: 'pot' 
           </button>
           {blocked && (
             <p className="small" style={{ color: 'var(--bad)' }}>
-              Notifications are blocked. Turn them on for Money Sim in the iPhone Settings app.
+              Notifications are blocked. Turn them on for IFD in the iPhone Settings app.
             </p>
           )}
         </div>
@@ -283,6 +311,17 @@ export function Profile({ onRetake, go }: { onRetake: () => void; go: (v: 'pot' 
       <Research />
 
       <div className="card">
+        <h3>Welcome and tour</h3>
+        <p className="muted small">See the welcome screen or the mascot tour of each tab again. Your progress stays as it is.</p>
+        <button className="btn ghost" onClick={onWelcome}>
+          Show the welcome screen
+        </button>
+        <button className="btn ghost" onClick={replayTour}>
+          Replay the tour
+        </button>
+      </div>
+
+      <div className="card">
         <h3>Your data</h3>
         <p className="muted small">
           Progress is saved on this device only. Copy a backup code to keep it safe or move it to a new phone. All money is virtual and nothing here is financial advice.
@@ -290,7 +329,7 @@ export function Profile({ onRetake, go }: { onRetake: () => void; go: (v: 'pot' 
         <Backup />
         <h3>Privacy</h3>
         <p className="muted small">
-          No account, no adverts, no tracking. Money Sim never connects to a bank, and nothing you enter leaves this device unless you copy a backup code yourself. Erasing your progress below deletes everything the app holds.
+          No account, no adverts, no tracking. IFD never connects to a bank, and nothing you enter leaves this device unless you copy a backup code yourself. Erasing your progress below deletes everything the app holds.
         </p>
         <button
           className={'btn ' + (confirm ? 'bad' : 'ghost')}

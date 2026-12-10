@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Budget } from '../state/types';
-import { insights, makeCats, replan, spentIn, summarise } from './budget';
+import { afford, insights, makeCats, replan, spentIn, summarise } from './budget';
 
 describe('starter budget', () => {
   it('splits what is left after saving across the categories', () => {
@@ -70,5 +70,25 @@ describe('insights', () => {
   it('copes with no income, no spends and no planned needs', () => {
     const i = insights({ income: 0, cats: [], txns: [], history: [] }, 500);
     expect(i).toEqual({ needs: 0, wants: 0, saving: 0, top: null, cushion: null });
+  });
+});
+
+describe('can I afford it', () => {
+  const b = { income: 1000, cats: [{ id: 'shop', name: 'Shopping', kind: 'want' as const, planned: 100 }, { id: 'food', name: 'Food', kind: 'need' as const, planned: 200 }], txns: [{ id: '1', cat: 'shop', amount: 40, note: '' }], history: [] };
+  const goal = { target: 5000, saved: 1000 };
+  it('fits in what is left: no delay', () => {
+    const a = afford(b, 520, goal, 30, 'shop'); // can spend 480, spent 40, left 440
+    expect(a).toMatchObject({ leftNow: 440, leftAfter: 410, catLeft: 30, kind: 'want', fromSaving: 0, delayWeeks: 0 });
+  });
+  it('the part over what is left comes from saving, in weeks of saving', () => {
+    const a = afford(b, 520, goal, 560, 'food'); // 120 over; saving £120 a week
+    expect(a.fromSaving).toBe(120);
+    expect(a.delayWeeks).toBe(1);
+    expect(a.kind).toBe('need');
+    expect(afford(b, 520, goal, 561, 'food').delayWeeks).toBe(2);
+  });
+  it('no delay once the goal is reached; unknown when saving nothing', () => {
+    expect(afford(b, 520, { target: 100, saved: 100 }, 900, 'shop').delayWeeks).toBe(0);
+    expect(afford(b, 0, goal, 2000, 'shop').delayWeeks).toBeNull();
   });
 });

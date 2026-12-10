@@ -3,6 +3,7 @@ import { LESSONS, type Lesson } from '../data/lessons';
 import { ARCADE } from '../games/arcade';
 import { QuickQuiz, TermMatch } from '../games/LessonGames';
 import { RiskLab } from '../games/RiskLab';
+import { ScamSpotter } from '../games/ScamSpotter';
 import { perk } from '../games/levels';
 import { MIN_PAIRS, MIN_QUESTIONS, lessonPool } from '../games/pool';
 import { isAdult, tierOpen } from '../lib/access';
@@ -64,8 +65,35 @@ export function Games({ start }: { start?: string | null }) {
     }
     return null;
   });
+  const [scam, setScam] = useState(false);
   const levelled = (o: Open) => o.kind !== 'pairs' && o.kind !== 'quiz';
   const title = (o: Open) => (o.kind === 'arcade' ? o.lesson.arcade!.name : kid ? REVIEW[o.kind].kid : REVIEW[o.kind].name);
+
+  if (scam) {
+    const g = s.games.scam ?? freshGame();
+    const left = Math.max(0, GAME_STAR_PLAYS_PER_DAY - (g.day === dayKey() ? g.rewarded : 0));
+    return (
+      <div className={kid ? 'kid' : ''}>
+        <div className="row" style={{ justifyContent: 'space-between' }}>
+          <button className="btn ghost" onClick={() => setScam(false)}>
+            ← Minigames
+          </button>
+          <b>Scam Spotter</b>
+        </div>
+        <p className="muted small">
+          Everyday skills · {left} {left === 1 ? 'play' : 'plays'} left today that pay stars.
+        </p>
+        <ScamSpotter
+          kid={kid}
+          mascot={s.mascot}
+          onFinish={(good) => {
+            const stars = finishGame('scam', good);
+            toast(stars > 0 ? `+${stars} ${stars === 1 ? 'star' : 'stars'}` : 'Daily star limit reached for this game');
+          }}
+        />
+      </div>
+    );
+  }
 
   if (open) {
     const id = gameId(open);
@@ -155,6 +183,22 @@ export function Games({ start }: { start?: string | null }) {
           </div>
         )}
       </section>
+
+      <div className="card">
+        <h3>Everyday skills</h3>
+        <div className="glist">
+          <div className="gitem">
+            <div className="grow">
+              <b>Scam Spotter</b>
+              <br />
+              <span className="muted small">{kid ? 'Is this message real or a trick? Swipe to decide, then see the clues.' : 'Texts, emails, calls and adverts: swipe safe or scam, then see the warning signs.'}</span>
+            </div>
+            <button className="btn coin" onClick={() => setScam(true)}>
+              Play
+            </button>
+          </div>
+        </div>
+      </div>
 
       {LADDER.map((t) => {
         const tid = t.id as LadderId;

@@ -88,3 +88,26 @@ export function insights(b: Budget, pot: number): Insights {
     cushion: essentials > 0 ? pot / essentials : null,
   };
 }
+
+export interface Afford {
+  /** Left to spend this month before and after buying it. */
+  leftNow: number;
+  leftAfter: number;
+  /** What the category still has planned after buying it. */
+  catLeft: number;
+  kind: 'need' | 'want';
+  /** The part that would come out of this month's saving. */
+  fromSaving: number;
+  /** Weeks later the goal would be reached; null when nothing is being saved each month. */
+  delayWeeks: number | null;
+}
+
+/** "Can I afford it?": what a purchase does to this month and to the savings goal, at the current saving rate. */
+export function afford(b: Budget, monthly: number, goal: { target: number; saved: number }, price: number, catId: string): Afford {
+  const { left } = summarise(b, monthly);
+  const cat = b.cats.find((c) => c.id === catId) ?? b.cats[0];
+  const fromSaving = Math.min(price, Math.max(0, price - Math.max(0, left)));
+  const goalLeft = Math.max(0, goal.target - goal.saved);
+  const delayWeeks = fromSaving === 0 || goalLeft === 0 ? 0 : monthly > 0 ? Math.ceil(fromSaving / ((monthly * 12) / 52)) : null;
+  return { leftNow: left, leftAfter: left - price, catLeft: (cat?.planned ?? 0) - spentIn(b.txns, cat?.id ?? '') - price, kind: cat?.kind ?? 'want', fromSaving, delayWeeks };
+}

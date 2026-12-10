@@ -1,7 +1,7 @@
 import type { MarketMode } from '../lib/market';
 
 export type MascotId = 'cat' | 'fox' | 'frog' | 'panda' | 'penguin' | 'robot';
-export type Slot = 'color' | 'hat' | 'eyes' | 'neck';
+export type Slot = 'color' | 'bg' | 'hat' | 'face' | 'eyes' | 'neck' | 'held';
 /** Chosen item id per wardrobe slot, plus an optional nickname for the mascot. */
 export type Look = Record<Slot, string> & { nick: string };
 export type ProfileId = 'safety' | 'steady' | 'explorer';
@@ -23,6 +23,8 @@ export interface Miss {
 
 /** One sitting of the knowledge check. */
 export interface CheckResult {
+  /** Starter or Confident questions. Missing on results saved before paths existed (the original wording). */
+  path?: import('../data/knowledge').Path;
   form: 'A' | 'B';
   /** Chosen option per question, as its index in the form's own order (0 is correct). */
   answers: number[];
@@ -149,16 +151,36 @@ export interface State {
   badgesHidden: boolean;
   /** How the mascot is dressed. Items unlock with lifetime XP (see components/wardrobe). */
   look: Look;
+  /** Wardrobe items bought with stars, as "slot:id". */
+  owned: string[];
+  /** Day key of the last money minute (the 20-second daily check-in). */
+  minute?: string;
+  /** This week's lessons and XP for the weekly recap; `start` is Monday's day key. */
+  week?: { start: string; lessons: number; xp: number };
+  /** First day the app was used, for the backup reminder. */
+  since?: string;
+  /** Accessibility: text size step (0 normal, 1 large, 2 larger) and calm mode (no mascot motion). */
+  a11y?: { text?: 0 | 1 | 2; calm?: boolean };
+  /** Wardrobe perk use, so one-time and daily perks can't be repeated. */
+  perks?: { got?: string[]; month?: string; starDay?: string; hintDay?: string };
+  /** Life events and the virtual emergency fund. */
+  life: import('../lib/life').Life;
+  /** Up to 3 saved outfits. */
+  outfits: Omit<Look, 'nick'>[];
   /** Symbols in the trading watchlist. */
   watchlist: string[];
   /** Daily 6pm reminder notification (iPhone app only). */
   reminder: boolean;
   /** Research mode. Off by default; turning it off deletes the ID and the log. */
   research: { on: boolean; id: string | null; since: string | null; log: import('../lib/research').ResearchEvent[] };
+  /** Lesson path chosen after a check. Missing means it follows the sign-up answer. */
+  learnPath?: import('../data/knowledge').Path;
   /** The knowledge check, before and after 5 lessons. */
   checks: { pre?: CheckResult; post?: CheckResult };
   /** Unlock pop-ups already shown, by id. */
   seen: Record<string, true>;
+  /** Tab order and hidden tabs. Missing (older saves) means the default: every tab shown. */
+  tabs?: import('../lib/tabs').Tabs;
 }
 
 /* ---------------------------------------------------------------- simulators */

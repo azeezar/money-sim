@@ -21,6 +21,6 @@ export const VERMANY = {
     { date: '2026-12-14', price: 300 }
   ],
   news: [
-    { date: '2026-11-11', headline: 'Vermany plc lists on the Money Sim exchange', body: 'Nobody is quite sure what Vermany does, but the shares are now available to trade.' },
+    { date: '2026-11-11', headline: 'Vermany plc lists on the IFD exchange', body: 'Nobody is quite sure what Vermany does, but the shares are now available to trade.' },
   ] as { date: string; headline: string; body?: string }[],
 };

@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.moneysim.app',
-  appName: 'Money Sim',
+  appName: 'IFD',
   webDir: 'dist',
   ios: { contentInset: 'never', backgroundColor: '#6a45e8' },
   plugins: {

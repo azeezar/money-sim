@@ -22,11 +22,15 @@ import { Pot } from './screens/Pot';
 import { Profile } from './screens/Profile';
 import { Trade } from './screens/Trade';
 import { Welcome } from './screens/Welcome';
-import { markSeen, tickOrders, tickPlan } from './state/actions';
+import { markSeen, rollLife, showTab, tickOrders, tickPlan } from './state/actions';
+import { tabList } from './lib/tabs';
 import { getState, useStore } from './state/store';
 import { Icon, type IconName } from './ui/Icon';
 import { ThemeToggle } from './ui/theme';
 import { toast } from './ui/toast';
+
+// Once per app open (dev mode runs start-up effects twice).
+let lifeToasted = false;
 
 const VIEWS = ['learn', 'pot', 'portfolio', 'trade', 'games', 'mascot', 'profile', 'admin'] as const;
 type View = (typeof VIEWS)[number];
@@ -51,14 +55,20 @@ const readHash = (): View => {
 
 export default function App() {
   const s = useStore();
+  // Accessibility settings from Profile: text size and calm mode (no mascot motion).
+  useEffect(() => {
+    document.documentElement.dataset.text = String(s.a11y?.text ?? 0);
+    document.documentElement.dataset.calm = s.a11y?.calm ? '1' : '';
+  }, [s.a11y?.text, s.a11y?.calm]);
   const classic = classicLook(s);
   useEffect(() => void (document.documentElement.dataset.look = classic ? 'classic' : 'playful'), [classic]);
   const [view, setView] = useState<View>(readHash);
   const [lesson, setLesson] = useState<string | null>(null);
   const [retake, setRetake] = useState(false);
   const [heldCheck, setHeldCheck] = useState<'pre' | 'post' | null>(null);
-  // The welcome screen shows once per app open (browser tab session).
+  // The welcome screen shows on first use only (until a profile is set up), and again from Profile on request.
   const [entered, setEntered] = useState(() => {
+    if (getState().onboarded) return true;
     try {
       return sessionStorage.getItem('money-sim-entered') === '1';
     } catch {
@@ -84,6 +94,8 @@ export default function App() {
   useEffect(() => {
     const tick = () => (tickOrders(), tickPlan());
     tick();
+    rollLife();
+    if (getState().life.pending && !lifeToasted) (lifeToasted = true), toast('A life event is waiting in My budget');
     const id = setInterval(tick, 2000);
     return () => clearInterval(id);
   }, []);
@@ -186,16 +198,18 @@ export default function App() {
   const g = s.goal;
   const pct = g.target > 0 ? Math.min(100, (g.saved / g.target) * 100) : 0;
   const wide = view === 'trade' && canTrade(s);
-  // Under 18s never see the Trade tab at all.
-  const nav = NAV.filter((n) => n.v !== 'trade' || isAdult(s));
+  // The user's own tab order. Hidden tabs still open from links. Under 18s never see the Trade tab at all.
+  const tabs = tabList(s.tabs, isAdult(s));
+  const nav = [...tabs.filter((t) => t.shown).map((t) => NAV.find((n) => n.v === t.id)!), ...NAV.filter((n) => n.v === 'admin')];
   const locked = (v: View) => (v === 'trade' && !canTrade(s)) || (v === 'portfolio' && !canPortfolio(s));
   const fresh = unlocks(s).filter((u) => !s.seen[u.id]);
   const newTier = fresh.filter((u) => u.id.startsWith('tier-')).pop();
+  const addable = fresh.filter((u) => tabs.some((t) => t.id === u.id && !t.shown));
   const brand = (size: number) => (
     <div className="brand">
       <Logo height={size * 0.8} />
       <span>
-        Money<b>Sim</b>
+        <b>IFD</b>
       </span>
       {ADMIN && <span className="admintag">Admin</span>}
     </div>
@@ -243,13 +257,13 @@ export default function App() {
             <Trade onLearn={() => go('learn')} />
           ) : (
             <div className="view">
-              {view === 'learn' && <Learn openLesson={setLesson} />}
+              {view === 'learn' && <Learn openLesson={setLesson} onBudget={() => go('pot')} onPortfolio={() => go('portfolio')} />}
               {view === 'pot' && <Pot onGames={() => go('games')} />}
               {view === 'mascot' && <MyMascot />}
               {view === 'portfolio' && <Portfolio />}
               {view === 'trade' && isAdult(s) && <Trade onLearn={() => go('learn')} />}
               {view === 'games' && <Games key={startGame ?? 'list'} start={startGame} />}
-              {view === 'profile' && <Profile onRetake={() => setRetake(true)} go={go} />}
+              {view === 'profile' && <Profile onRetake={() => setRetake(true)} onWelcome={() => setEntered(false)} go={go} />}
               {view === 'admin' && ADMIN && <Admin />}
             </div>
           )}
@@ -312,6 +326,11 @@ export default function App() {
               ))}
             </div>
             {comingNext(s) && <p className="muted small">Next up: {comingNext(s)}</p>}
+            {addable.length > 0 && (
+              <button className="btn ghost" onClick={() => addable.forEach((u) => showTab(u.id as 'portfolio' | 'trade'))}>
+                Add {addable.map((u) => u.title).join(' and ')} to my tabs
+              </button>
+            )}
             <div className="row">
               {(newTier || fresh.some((u) => u.id === 'portfolio' || u.id === 'trade')) && (
                 <button
@@ -331,7 +350,7 @@ export default function App() {
           </div>
         </div>
       )}
-      {fresh.length === 0 && !s.seen.tour && <Tour mascot={s.mascot} go={(v) => go(v as View)} />}
+      {fresh.length === 0 && !s.seen.tour && <Tour go={(v) => go(v as View)} adult={isAdult(s)} hidden={tabs.filter((t) => !t.shown).map((t) => NAV.find((n) => n.v === t.id)!.label)} />}
       <Toasts />
     </>
   );

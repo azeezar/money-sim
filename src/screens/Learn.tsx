@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Glossary } from "../components/Glossary";
+import { BackupNudge, MoneyMinute, WeekRecap } from "../components/Daily";
 import { Habit } from "../components/Habit";
+import { PlanCard } from "../components/PlanCard";
+import { byPath } from "../lib/knowledge";
 import { ReadingList } from "../components/ReadingList";
 import { XpBar } from "../components/XpBar";
 import { LESSONS } from "../data/lessons";
-import { ALL_TIERS, type TierId } from "../lib/config";
+import { LADDER, PLAN_TIER, type TierId } from "../lib/config";
 import { ADMIN } from "../lib/mode";
 import { isUnlocked as unlockedByXp } from "../lib/progress";
 import { useStore } from "../state/store";
@@ -14,14 +17,18 @@ const DX = [0, 44, 64, 44, 0, -44, -64, -44];
 const isUnlocked: typeof unlockedByXp = (id, xp) =>
   ADMIN || unlockedByXp(id, xp);
 
-export function Learn({ openLesson }: { openLesson: (id: string) => void }) {
+/** My plan comes first in the strip, then the four tiers. */
+const ALL_TIERS = [PLAN_TIER, ...LADDER];
+
+export function Learn({ openLesson, onBudget, onPortfolio }: { openLesson: (id: string) => void; onBudget: () => void; onPortfolio: () => void }) {
   const s = useStore();
   const [picked, setPicked] = useState<TierId | null>(null);
 
   // Open on the first unlocked tier that still has lessons to do.
-  const open = ALL_TIERS.filter(
+  // Confident lesson path suggests Intermediate before Novice.
+  const open = byPath(s, ALL_TIERS.filter(
     (t) => t.id !== "plan" && isUnlocked(t.id, s.xp),
-  );
+  ));
   const firstUnfinished = open.find((t) =>
     LESSONS[t.id].some((l) => !s.done[l.id]),
   );
@@ -39,8 +46,12 @@ export function Learn({ openLesson }: { openLesson: (id: string) => void }) {
 
   return (
     <>
+      <BackupNudge s={s} />
+      <PlanCard s={s} openLesson={openLesson} onBudget={onBudget} onPortfolio={onPortfolio} />
+      <MoneyMinute s={s} />
       <XpBar xp={s.xp} />
       <Habit s={s} openLesson={openLesson} />
+      <WeekRecap s={s} />
       <div className="tabs-strip" role="tablist" aria-label="Learning tiers">
         {ALL_TIERS.map((t) => {
           const ok = isUnlocked(t.id, s.xp);
@@ -66,7 +77,7 @@ export function Learn({ openLesson }: { openLesson: (id: string) => void }) {
         <span className="tag">
           {tierId === "plan"
             ? "Personal tier"
-            : `Tier ${ALL_TIERS.findIndex((t) => t.id === tierId) + 1} of 4 · ${lessons.length} lessons · about ${lessons.reduce((a, l) => a + (l.mins ?? 0), 0)} min`}
+            : `Tier ${LADDER.findIndex((t) => t.id === tierId) + 1} of 4 · ${lessons.length} lessons · about ${lessons.reduce((a, l) => a + (l.mins ?? 0), 0)} min`}
         </span>
         <h2>{tier.name}</h2>
         <p className="small">{tier.blurb}</p>

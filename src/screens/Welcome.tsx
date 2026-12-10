@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Backup } from '../components/Backup';
 import { Logo } from '../components/Logo';
-import { Mascot } from '../components/Mascot';
+import { Mascot, calm } from '../components/Mascot';
 import { resetStore, useStore } from '../state/store';
 
 /**
@@ -19,8 +19,10 @@ export function Welcome({ onEnter }: { onEnter: () => void }) {
         <div className="welcome-hero">
           <Logo height={96} tone="white" />
           <h1>
-            Money<b>Sim</b>
+            <b>IFD</b>
           </h1>
+          <p className="ifd-sub">Investing For Dummies</p>
+          <p className="ifd-line">No jargon, no judgement. Everyone starts somewhere.</p>
           <p>Learn money, play the games, and practise investing with pretend cash before it costs you anything real.</p>
           <div className="welcome-pts">
             <span>📚 32 bite-sized lessons</span>
@@ -75,7 +77,7 @@ export function Welcome({ onEnter }: { onEnter: () => void }) {
               </button>
             </div>
           )}
-          <p className="muted small center">All money in Money Sim is virtual. Education, not financial advice.</p>
+          <p className="muted small center">All money in IFD is virtual. Education, not financial advice.</p>
         </div>
       </div>
     </div>
@@ -85,7 +87,7 @@ export function Welcome({ onEnter }: { onEnter: () => void }) {
 /** The mascot peeks in from the side, ducks back, jumps out and waves hello. */
 function PeekBuddy() {
   const s = useStore();
-  const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const still = calm();
   const [waving, setWaving] = useState(still);
   useEffect(() => {
     if (still) return;

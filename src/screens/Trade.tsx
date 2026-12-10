@@ -1039,6 +1039,7 @@ function Ticket({
           </span>
           <div className="row nowrap">
             <input
+              aria-label="Order price"
               inputMode="decimal"
               value={price}
               placeholder={fmtP(px)}
@@ -1092,6 +1093,7 @@ function Ticket({
         </span>
         <div className="row nowrap">
           <input
+            aria-label="Quantity"
             inputMode="decimal"
             value={qty}
             onChange={(e) => setQty(e.target.value)}
@@ -1351,12 +1353,14 @@ function Positions({ onSym }: { onSym: (s: string) => void }) {
                 </td>
                 <td>
                   <ExitInput
+                    label={`Stop loss for ${sym}`}
                     value={sl?.price}
                     onSet={(v) => d.setExits(sym, v, tp?.price)}
                   />
                 </td>
                 <td>
                   <ExitInput
+                    label={`Take profit for ${sym}`}
                     value={tp?.price}
                     onSet={(v) => d.setExits(sym, sl?.price, v)}
                   />
@@ -1376,15 +1380,18 @@ function Positions({ onSym }: { onSym: (s: string) => void }) {
 }
 
 function ExitInput({
+  label,
   value,
   onSet,
 }: {
+  label: string;
   value?: number;
   onSet: (v: number | undefined) => void;
 }) {
   const [v, setV] = useState(value !== undefined ? String(value) : "");
   return (
     <input
+      aria-label={label}
       className="mini"
       inputMode="decimal"
       value={v}
